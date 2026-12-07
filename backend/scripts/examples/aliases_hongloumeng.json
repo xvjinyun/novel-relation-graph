@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "entries": [
+    {"main_name": "林黛玉", "alias": "颦儿", "source": "manual", "confirmed": true},
+    {"main_name": "林黛玉", "alias": "林姑娘", "source": "manual", "confirmed": true},
+    {"main_name": "林黛玉", "alias": "黛玉", "source": "auto", "confirmed": false},
+    {"main_name": "贾宝玉", "alias": "宝玉", "source": "auto", "confirmed": false},
+    {"main_name": "贾宝玉", "alias": "宝二爷", "source": "manual", "confirmed": true},
+    {"main_name": "薛宝钗", "alias": "宝钗", "source": "auto", "confirmed": false},
+    {"main_name": "王熙凤", "alias": "凤姐", "source": "manual", "confirmed": true},
+    {"main_name": "王熙凤", "alias": "凤辣子", "source": "manual", "confirmed": true},
+    {"main_name": "贾母", "alias": "老太太", "source": "manual", "confirmed": true},
+    {"main_name": "贾母", "alias": "史太君", "source": "manual", "confirmed": true}
+  ]
+}
