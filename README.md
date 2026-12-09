@@ -15,7 +15,7 @@
 
 ## 技术栈
 
-Python 3.11 · FastAPI · Scrapy · HanLP · NetworkX · MySQL 8 · Elasticsearch · Vue 3 · Element Plus · ECharts · AntV G6 · Docker Compose · GitHub Actions
+Python 3.11 · FastAPI · requests · BeautifulSoup · HanLP · NetworkX · MySQL 8 · Elasticsearch · Vue 3 · Element Plus · ECharts · AntV G6 · Docker Compose · GitHub Actions
 
 ## 快速开始
 
@@ -53,6 +53,20 @@ npm run dev                                          # http://localhost:5173
 
 ### 采集一部作品
 
+命令行方式（采集层 #1—#4 已实现）：
+
+```bash
+cd backend
+cp config/sites.example.json config/sites.json   # 按目标站点填写选择器
+python -m app.crawler.cli --site example-public-domain --limit 1
+python -m app.crawler.cli --site example-public-domain --work-url <作品详情页> --force
+```
+
+采集器固定走「robots.txt 校验 → 域名限速（默认 1 秒）→ 抓取 → 清洗 → 章节切分 → 入库」链路，
+URL 指纹命中即跳过，`--force` 才会重采并覆盖已入库章节；每次任务的统计写入 `crawl_run` 表。
+
+REST 接口方式（采集接口由 #12 提供）：
+
 ```bash
 curl -X POST http://localhost:8000/api/works \
   -H "Content-Type: application/json" \
@@ -67,7 +81,7 @@ curl -X POST http://localhost:8000/api/works \
 
 | 层 | 职责 | 技术选型 |
 |---|---|---|
-| 采集层 | 抓取、清洗、增量更新 | Scrapy + BeautifulSoup |
+| 采集层 | 抓取、清洗、增量更新 | requests + BeautifulSoup（ADR-008） |
 | 分析层 | 分词、实体识别、关系抽取、情感计算 | HanLP + jieba + NetworkX |
 | 服务层 | 业务逻辑、REST 接口 | FastAPI + SQLAlchemy |
 | 存储层 | 持久化与全文检索 | MySQL 8 + Elasticsearch |
@@ -87,6 +101,7 @@ curl -X POST http://localhost:8000/api/works \
 | ADR-005 | 存储采用 MySQL + Elasticsearch 双写 | 关系查询与全文检索诉求不同，单一存储难以兼顾 | 仅用 MySQL |
 | ADR-006 | 分词默认采用 jieba，HanLP 作为可选后端 | 轻量、可离线、CI 友好；5000 字分词约 0.008s | 仅 HanLP |
 | ADR-007 | 情感计算采用词典法 + 否定处理 + tanh 归一化 | 可解释、无 GPU 依赖，满足章节级正负判断 | 预训练模型打分 |
+| ADR-008 | 采集层采用同步 requests + BeautifulSoup，而非 Scrapy | 合规校验不可绕过、测试不联网、可与 FastAPI 同进程调用 | Scrapy |
 
 ## 项目结构
 
@@ -96,9 +111,11 @@ curl -X POST http://localhost:8000/api/works \
 │   ├── app/
 │   │   ├── api/      # 路由与接口
 │   │   ├── service/  # 业务逻辑
-│   │   ├── crawler/  # 采集器
+│   │   ├── crawler/  # 采集器：robots 校验、限速、正文抽取、站点适配、增量去重
+│   │   ├── parser/   # 章回标题识别与章节切分
 │   │   ├── nlp/      # 分词、实体识别、关系抽取
 │   │   └── models/   # 数据模型
+│   ├── config/       # 站点采集配置
 │   └── tests/
 ├── frontend/         # Vue 3 前端
 │   └── src/
