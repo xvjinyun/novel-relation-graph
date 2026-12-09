@@ -1,0 +1,19 @@
+{
+  "sites": [
+    {
+      "name": "example-public-domain",
+      "base_url": "https://example.org",
+      "catalog_url": "/books",
+      "adapter": "config",
+      "work_item_selector": ".book-item",
+      "work_link_selector": "a",
+      "work_title_selector": ".book-title",
+      "work_author_selector": ".book-author",
+      "chapter_item_selector": ".chapter-list a",
+      "chapter_title_selector": null,
+      "content_selector": "#chapter-content",
+      "title_selector": "h1",
+      "min_content_chars": 50
+    }
+  ]
+}

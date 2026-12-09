@@ -7,6 +7,11 @@
 ### 新增
 - 项目初始化：README、LICENSE、CONTRIBUTING、Issue 模板、PR 模板、CI 流水线
 - 软件需求规格说明书 v1.0（docs/srs.md）
+- 采集层：robots.txt 校验与域名限速器（#1）、正文抽取与清洗管道（#2）
+- 采集层：多源站点适配器与采集编排、重试与进度上报（#3）
+- 采集层：URL 指纹增量去重、`--force` 重采与 `crawl_record` / `crawl_run` 表（#4）
+- 解析层：章回标题识别与章节切分（#5）
+- 文档：ADR-008 采集层实现选型，ER 图补充 `crawl_record` 与 `crawl_run`
 
 ## [v0.1.0] - 待发布
 

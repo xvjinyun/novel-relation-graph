@@ -3,8 +3,8 @@ name: CI
 on:
   push:
     branches: [main]
+  # PR 可能以 feature 分支为基（分支堆叠评审），因此不限定目标分支
   pull_request:
-    branches: [main]
 
 # 说明：本流水线为「自适应」设计。
 # 第 1 阶段仓库尚无 backend/ 与 frontend/ 代码时，只执行仓库治理检查并绿灯；

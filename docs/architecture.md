@@ -4,7 +4,7 @@
 
 | 层 | 职责 | 技术选型 |
 |---|---|---|
-| 采集层 | 抓取、清洗、增量更新 | Scrapy + BeautifulSoup |
+| 采集层 | 抓取、清洗、增量更新 | requests + BeautifulSoup（ADR-008） |
 | 分析层 | 分词、实体识别、关系抽取、情感计算 | HanLP + jieba + NetworkX |
 | 服务层 | 业务逻辑、REST 接口 | FastAPI + SQLAlchemy |
 | 存储层 | 持久化与全文检索 | MySQL 8 + Elasticsearch |
@@ -54,3 +54,4 @@ flowchart TD
 | ADR-005 | 存储采用 MySQL + Elasticsearch 双写 | 关系查询与全文检索诉求不同，单一存储难以兼顾 | 仅用 MySQL |
 | ADR-006 | 分词默认采用 jieba，HanLP 作为可选后端 | 轻量、可离线、CI 友好；5000 字分词约 0.008s | 仅 HanLP |
 | ADR-007 | 情感计算采用词典法 + 否定处理 + tanh 归一化 | 可解释、无 GPU 依赖，满足章节级正负判断 | 预训练模型打分 |
+| ADR-008 | 采集层采用同步 requests + BeautifulSoup，而非 Scrapy | 合规校验不可绕过、测试不联网、可与 FastAPI 同进程调用；详见 [ADR-008](./adr/008-crawler-engine.md) | Scrapy |

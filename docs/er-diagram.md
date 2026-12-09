@@ -10,6 +10,7 @@ erDiagram
     CHAPTER ||--o| SENTIMENT : has
     CHARACTER ||--o{ RELATION : participates
     WORK ||--o{ QA_RECORD : records
+    WORK ||--o{ CRAWL_RECORD : tracks
 
     WORK {
         int id PK
@@ -51,6 +52,22 @@ erDiagram
         text answer
         json evidence_ref
     }
+    CRAWL_RECORD {
+        int id PK
+        string url_fingerprint UK
+        string url
+        int work_id FK
+        string status
+        datetime crawled_at
+    }
+    CRAWL_RUN {
+        int id PK
+        string site
+        string status
+        json stats
+        datetime started_at
+        datetime finished_at
+    }
 ```
 
 ## 实体说明
@@ -63,3 +80,5 @@ erDiagram
 | Relation | 人物共现关系及权重 | (work_id, char_a, char_b) 联合唯一 |
 | Sentiment | 章节情感值序列 | 每章节一条 |
 | QaRecord | 问答记录与溯源引用 | evidence_ref 记录章节定位 |
+| CrawlRecord | 已采集 URL 的指纹与时间，用于增量去重 | url_fingerprint 唯一（规范化 URL 的 SHA-256） |
+| CrawlRun | 每次采集任务的新增 / 更新 / 跳过 / 失败统计 | 一次任务一条，stats 为 JSON |
