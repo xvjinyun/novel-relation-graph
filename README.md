@@ -120,6 +120,9 @@ curl -X POST http://localhost:8000/api/works \
 ├── frontend/         # Vue 3 前端
 │   └── src/
 ├── docs/             # 架构图、ER 图、ADR
+│   ├── srs/          # 软件需求规格说明书（v1.1，含 UML 与用例描述）
+│   ├── design/       # 软件设计规格说明书（v1.0）
+│   └── diagrams/     # 设计图 PNG 与索引（对应文档图号）
 └── .github/          # Issue 模板、PR 模板、CI 配置
 ```
 

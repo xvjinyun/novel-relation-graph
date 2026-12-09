@@ -6,7 +6,9 @@
 
 ### 新增
 - 项目初始化：README、LICENSE、CONTRIBUTING、Issue 模板、PR 模板、CI 流水线
-- 软件需求规格说明书 v1.0（docs/srs.md）
+- 软件需求规格说明书 v1.1（`docs/srs/软件需求规格说明书_第六组_v1.1.docx`，含 UML 与用例描述）
+- 软件设计规格说明书 v1.0（`docs/design/软件设计规格说明书_第六组_v1.0.docx`）
+- 设计图源文件与索引（`docs/diagrams/`，8 张 PNG + README 对照表）
 - 采集层：robots.txt 校验与域名限速器（#1）、正文抽取与清洗管道（#2）
 - 采集层：多源站点适配器与采集编排、重试与进度上报（#3）
 - 采集层：URL 指纹增量去重、`--force` 重采与 `crawl_record` / `crawl_run` 表（#4）
