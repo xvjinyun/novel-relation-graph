@@ -1,6 +1,18 @@
 from __future__ import annotations
 
-from sqlalchemy import JSON, Boolean, Float, ForeignKey, Integer, String, Text, UniqueConstraint
+from datetime import UTC, datetime
+
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    DateTime,
+    Float,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
@@ -95,3 +107,33 @@ class Sentiment(Base):
     status: Mapped[str] = mapped_column(String(16), default="ok")
 
     chapter: Mapped[Chapter] = relationship(back_populates="sentiment")
+
+
+class CrawlRecord(Base):
+    """已采集 URL 的指纹记录，用于增量抓取查重。"""
+
+    __tablename__ = "crawl_record"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    url_fingerprint: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    url: Mapped[str] = mapped_column(String(1024))
+    work_id: Mapped[int | None] = mapped_column(ForeignKey("work.id"), default=None)
+    status: Mapped[str] = mapped_column(String(16), default="ok")
+    crawled_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(UTC)
+    )
+
+
+class CrawlRun(Base):
+    """一次采集任务的统计记录，便于统计新增 / 跳过 / 失败数量。"""
+
+    __tablename__ = "crawl_run"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    site: Mapped[str] = mapped_column(String(64), index=True)
+    status: Mapped[str] = mapped_column(String(16), default="running")
+    stats: Mapped[dict] = mapped_column(JSON, default=dict)
+    started_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(UTC)
+    )
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)

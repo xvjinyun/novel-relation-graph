@@ -70,12 +70,17 @@ class MemoryStore:
         self.works.append(ref)
         return len(self.works)
 
-    def save_chapter(self, work_id: int, ref: ChapterRef, content: ExtractedContent) -> bool:
+    def save_chapter(
+        self, work_id: int, ref: ChapterRef, content: ExtractedContent, *, force: bool = False
+    ) -> str:
         key = (work_id, ref.chapter_no)
         if key in self.chapters:
-            return False
+            if not force:
+                return "skipped"
+            self.chapters[key] = content
+            return "updated"
         self.chapters[key] = content
-        return True
+        return "added"
 
     @property
     def chapter_numbers(self) -> list[int]:

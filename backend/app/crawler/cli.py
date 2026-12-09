@@ -11,7 +11,7 @@ from app.crawler.adapters import create_adapter, find_site_config, load_site_con
 from app.crawler.collector import Collector, CrawlStats, SiteUnreachable
 from app.crawler.fetch import Fetcher
 from app.crawler.settings import CrawlerSettings
-from app.crawler.store import SqlChapterStore
+from app.crawler.store import CrawlRecordStore, CrawlRunStore, SqlChapterStore
 from app.crawler.transport import HttpTransport, RequestsTransport
 from app.db import init_db, make_engine, make_session_factory
 
@@ -37,6 +37,11 @@ def build_parser() -> argparse.ArgumentParser:
         help=f"数据库 URL，默认取 DATABASE_URL，否则 {DEFAULT_DB_URL}",
     )
     parser.add_argument("--progress-every", type=int, default=20, help="每采集多少章输出一次进度")
+    parser.add_argument(
+        "--force",
+        action="store_true",
+        help="忽略采集指纹，强制重采并覆盖已入库章节内容",
+    )
     return parser
 
 
@@ -79,6 +84,10 @@ def run(
                 fetcher,
                 create_adapter(site),
                 SqlChapterStore(session),
+                records=CrawlRecordStore(session),
+                runs=CrawlRunStore(session),
+                force=args.force,
+                site_name=site.name,
                 logger=log,
                 progress_every=args.progress_every,
             )
