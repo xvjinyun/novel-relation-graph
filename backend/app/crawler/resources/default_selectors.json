@@ -1,0 +1,15 @@
+{
+  "content_selectors": [
+    "article",
+    "#content",
+    ".content",
+    ".chapter-content",
+    ".read-content",
+    "#chaptercontent",
+    ".article-content"
+  ],
+  "title_selectors": ["h1", ".chapter-title", "#chapter-title", ".title"],
+  "noise_tags": ["script", "style", "nav", "footer", "aside", "header", "form", "iframe", "noscript"],
+  "noise_selectors": [".ad", ".ads", ".advert", ".advertisement", ".comment", ".comments", ".share", ".breadcrumb"],
+  "min_content_chars": 50
+}
