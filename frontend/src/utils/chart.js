@@ -46,7 +46,11 @@ export function buildAppearanceOption(appearance = [], totalChapters = 0) {
         name: '出场次数',
         type: 'line',
         smooth: false,
-        symbolSize: 7,
+        // 数据点要大到能一眼看准并点中：演示时点击曲线要能跳到对应章节正文
+        symbolSize: 10,
+        // 折线本身也可点击，避免只有 10px 圆点才响应点击
+        triggerLineEvent: true,
+        emphasis: { scale: 1.4 },
         data: chapterNos.map((no) => counts.get(no) || 0),
         itemStyle: { color: '#33507a' },
         lineStyle: { width: 2 },
