@@ -106,7 +106,10 @@ export function buildSentimentOption(points = []) {
         name: '情感得分',
         type: 'line',
         smooth: false,
-        symbolSize: 7,
+        // 与出场曲线一致：点要够大、折线本身也能点，演示时点击才能跳到对应章节
+        symbolSize: 10,
+        triggerLineEvent: true,
+        emphasis: { scale: 1.4 },
         data: scores,
         markLine: {
           silent: true,
