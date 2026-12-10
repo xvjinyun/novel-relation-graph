@@ -48,6 +48,9 @@ onMounted(load)
           <RouterLink :to="`/works/${work.id}/graph`">
             <el-button type="primary" size="small" data-test="open-graph">人物关系图谱</el-button>
           </RouterLink>
+          <RouterLink :to="`/works/${work.id}/sentiment`">
+            <el-button size="small" data-test="open-sentiment">情感曲线</el-button>
+          </RouterLink>
         </div>
       </article>
     </div>
@@ -82,6 +85,8 @@ onMounted(load)
 }
 
 .work-actions {
+  display: flex;
+  gap: 8px;
   margin-top: 12px;
 }
 
