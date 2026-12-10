@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  applyRadialPositions,
   computeNodeSize,
   filterEdgesByWeight,
   findNode,
@@ -53,6 +54,17 @@ describe('图谱数据换算', () => {
     expect(filterEdgesByWeight(edges, 2)).toHaveLength(2)
     expect(filterEdgesByWeight(edges, 3)).toHaveLength(1)
     expect(filterEdgesByWeight(edges, 100)).toHaveLength(0)
+  })
+
+  it('预置环形坐标，节点均匀分布在圆上', () => {
+    const nodes = [{ id: '1' }, { id: '2' }, { id: '3' }, { id: '4' }]
+    const positioned = applyRadialPositions(nodes, 100)
+
+    positioned.forEach((node) => {
+      expect(Math.hypot(node.x, node.y)).toBeCloseTo(100, 5)
+    })
+    expect(positioned[0].x).toBeCloseTo(100, 5)
+    expect(positioned[2].x).toBeCloseTo(-100, 5)
   })
 
   it('统计最大权重并支持按 id 查节点', () => {

@@ -1,6 +1,7 @@
 <script setup>
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import G6 from '@antv/g6'
+import { applyRadialPositions } from '../utils/graph'
 
 const props = defineProps({
   nodes: { type: Array, default: () => [] },
@@ -48,11 +49,13 @@ function createGraph() {
     animate: false,
     layout: {
       type: 'force',
+      // 力导向在预置的环形坐标上收敛，避免首帧 fitView 失准导致节点落在画布外
       preventOverlap: true,
-      nodeSize: 40,
-      linkDistance: 130,
-      nodeStrength: -160,
-      edgeStrength: 90,
+      nodeSize: 44,
+      linkDistance: 110,
+      // nodeStrength / edgeStrength 直接透传给 d3-force：边强度取 0~1，超出会数值爆炸
+      nodeStrength: -60,
+      edgeStrength: 0.6,
       collideStrength: 0.9
     },
     defaultNode: {
@@ -65,7 +68,7 @@ function createGraph() {
       },
       labelCfg: {
         position: 'bottom',
-        style: { fill: COLORS.label, fontSize: 12 }
+        style: { fill: COLORS.label, fontSize: 12, fontWeight: 500 }
       }
     },
     defaultEdge: {
@@ -91,9 +94,27 @@ function renderData() {
   if (!graph || graph.get('destroyed')) {
     return
   }
+  const width = container.value?.clientWidth || 900
+  const height = container.value?.clientHeight || 520
   renderStartedAt = performance.now()
-  graph.data({ nodes: props.nodes, edges: buildEdges() })
+  const radius = Math.max(160, Math.min(width, height) / 2 - 80)
+  const nodes = applyRadialPositions(props.nodes, radius)
+  graph.data({ nodes, edges: buildEdges() })
   graph.render()
+  scheduleFit()
+}
+
+/** 力导向布局在 render 之后还会迭代若干帧，分几个时间点重新 fitView，确保节点落在可视区。 */
+let fitTimers = []
+function scheduleFit() {
+  fitTimers.forEach((timer) => clearTimeout(timer))
+  fitTimers = [80, 260, 600, 1100, 1700].map((delay) =>
+    setTimeout(() => {
+      if (graph && !graph.get('destroyed')) {
+        graph.fitView(40)
+      }
+    }, delay)
+  )
 }
 
 /** 按权重过滤：只切换边的可见性，不重排、不重新请求接口。 */
@@ -132,6 +153,8 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  fitTimers.forEach((timer) => clearTimeout(timer))
+  fitTimers = []
   if (graph && !graph.get('destroyed')) {
     graph.destroy()
   }
@@ -164,6 +187,7 @@ defineExpose({ setMinWeight, highlight })
 
 <style scoped>
 .graph-canvas {
+  position: relative;
   width: 100%;
   height: 520px;
   background: #fff;

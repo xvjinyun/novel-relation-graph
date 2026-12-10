@@ -71,3 +71,20 @@ export function toGraphElements(graph = {}) {
 export function findNode(nodes = [], id) {
   return nodes.find((node) => String(node.id) === String(id)) || null
 }
+
+/**
+ * 给节点预置环形初始坐标。
+ * 力导向布局若从随机坐标起步，首帧 fitView 会算错可见区域，仿真收敛后节点跑到画布外（表现为白屏）。
+ * 先把节点均匀摆在圆上，再让力导向做微调，首屏与 fitView 都稳定。
+ */
+export function applyRadialPositions(nodes = [], radius = 240, center = { x: 0, y: 0 }) {
+  const total = nodes.length
+  return nodes.map((node, index) => {
+    const angle = (2 * Math.PI * index) / Math.max(total, 1)
+    return {
+      ...node,
+      x: center.x + radius * Math.cos(angle),
+      y: center.y + radius * Math.sin(angle)
+    }
+  })
+}
