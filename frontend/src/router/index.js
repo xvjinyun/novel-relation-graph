@@ -14,6 +14,18 @@ const routes = [
     meta: { title: '人物关系图谱' }
   },
   {
+    path: '/works/:workId/characters/:characterId',
+    name: 'character',
+    component: () => import('../views/CharacterView.vue'),
+    meta: { title: '人物详情' }
+  },
+  {
+    path: '/works/:workId/chapters/:chapterNo',
+    name: 'chapter',
+    component: () => import('../views/ChapterView.vue'),
+    meta: { title: '章节正文' }
+  },
+  {
     path: '/:pathMatch(.*)*',
     name: 'not-found',
     component: () => import('../views/NotFoundView.vue'),

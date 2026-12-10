@@ -1,5 +1,5 @@
 import { request } from './client'
-import { mockListWorks, mockGetGraph } from './mock'
+import { mockGetGraph, mockGetCharacter, mockGetChapter, mockListWorks } from './mock'
 
 /** 演示兜底：VITE_USE_MOCK=1 时全部走静态 JSON，不依赖后端 / MySQL / ES。 */
 export const USE_MOCK = import.meta.env.VITE_USE_MOCK === '1'
@@ -18,9 +18,14 @@ export function fetchGraph(workId, { limit = 200 } = {}) {
     : request({ url: `/works/${workId}/graph`, params: { limit } })
 }
 
-export function fetchGraphByWeight(workId, minWeight, { limit = 200 } = {}) {
-  return request({
-    url: `/works/${workId}/graph`,
-    params: { limit, min_weight: minWeight }
-  })
+export function fetchCharacter(workId, characterId) {
+  return USE_MOCK
+    ? mockGetCharacter(workId, characterId)
+    : request({ url: `/works/${workId}/characters/${characterId}` })
+}
+
+export function fetchChapter(workId, chapterNo) {
+  return USE_MOCK
+    ? mockGetChapter(workId, chapterNo)
+    : request({ url: `/works/${workId}/chapters/${chapterNo}` })
 }

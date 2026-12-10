@@ -1,11 +1,31 @@
+import character1 from '../mock/character-1.json'
+import character2 from '../mock/character-2.json'
+import chapter1 from '../mock/chapters/1.json'
+import chapter2 from '../mock/chapters/2.json'
+import chapter3 from '../mock/chapters/3.json'
+import chapter4 from '../mock/chapters/4.json'
+import chapter5 from '../mock/chapters/5.json'
+import chapter6 from '../mock/chapters/6.json'
 import graphData from '../mock/graph.json'
 import worksData from '../mock/works.json'
+
+const CHARACTERS = [character1, character2]
+const CHAPTERS = [chapter1, chapter2, chapter3, chapter4, chapter5, chapter6]
 
 /** 模拟网络延迟，便于验证加载态。 */
 function delay(value) {
   return new Promise((resolve) => {
     setTimeout(() => resolve(JSON.parse(JSON.stringify(value))), 60)
   })
+}
+
+/** 模拟 404：mock 模式下也要能验证「资源不存在」提示。 */
+function notFound(code, message) {
+  const error = new Error(message)
+  error.status = 404
+  error.code = code
+  error.isNotFound = true
+  return error
 }
 
 export function mockListWorks() {
@@ -15,4 +35,20 @@ export function mockListWorks() {
 export function mockGetGraph(workId) {
   const data = String(graphData.work_id) === String(workId) ? graphData : null
   return delay(data || { work_id: Number(workId), nodes: [], edges: [], truncated: false })
+}
+
+export function mockGetCharacter(workId, characterId) {
+  const data = CHARACTERS.find((item) => String(item.id) === String(characterId))
+  if (!data) {
+    return Promise.reject(notFound('CHARACTER_NOT_FOUND', `人物 ${characterId} 不存在`))
+  }
+  return delay(data)
+}
+
+export function mockGetChapter(workId, chapterNo) {
+  const data = CHAPTERS.find((item) => String(item.chapter_no) === String(chapterNo))
+  if (!data) {
+    return Promise.reject(notFound('CHAPTER_NOT_FOUND', `第 ${chapterNo} 章不存在`))
+  }
+  return delay(data)
 }

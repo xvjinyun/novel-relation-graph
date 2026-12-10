@@ -42,7 +42,8 @@ async function mountView() {
     history: createMemoryHistory(),
     routes: [
       { path: '/', component: { template: '<div />' } },
-      { path: '/works/:workId/graph', component: GraphView }
+      { path: '/works/:workId/graph', component: GraphView },
+      { path: '/works/:workId/characters/:characterId', component: { template: '<div />' } }
     ]
   })
   router.push('/works/1/graph')
