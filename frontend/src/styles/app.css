@@ -1,0 +1,89 @@
+:root {
+  --app-bg: #f4f6fb;
+  --app-panel: #ffffff;
+  --app-border: #e2e8f0;
+  --app-text: #1f2937;
+  --app-text-muted: #6b7280;
+  --app-brand: #33507a;
+  --app-positive: #d64545;
+  --app-negative: #2f9e6b;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--app-bg);
+  color: var(--app-text);
+  font-family: 'Microsoft YaHei', 'PingFang SC', system-ui, -apple-system, sans-serif;
+}
+
+.app-header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 24px;
+  background: var(--app-brand);
+  color: #fff;
+}
+
+.app-header h1 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+}
+
+.app-header .app-subtitle {
+  font-size: 12px;
+  opacity: 0.75;
+}
+
+.app-main {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 20px 24px 48px;
+}
+
+.page-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 12px;
+  margin: 4px 0 16px;
+}
+
+.page-title h2 {
+  margin: 0;
+  font-size: 20px;
+}
+
+.page-title .muted {
+  color: var(--app-text-muted);
+  font-size: 13px;
+}
+
+.panel {
+  background: var(--app-panel);
+  border: 1px solid var(--app-border);
+  border-radius: 10px;
+  padding: 16px 18px;
+}
+
+.panel + .panel {
+  margin-top: 16px;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.muted {
+  color: var(--app-text-muted);
+}
