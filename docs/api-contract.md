@@ -1,0 +1,121 @@
+# 前后端接口契约（展示层与 AI 层）
+
+> 版本：v1.0（2026-12）
+> 维护人：张顺凯（展示与 AI 层，Issue #16—#20）
+> 相关方：#13（杨凯杰，图谱数据查询与缓存接口）、#14（杨凯杰，Elasticsearch 全文检索）
+
+本文件是 `frontend/` 与 `backend/` 之间的**唯一约定**。字段名一经约定不得随意更名；
+如需变更，必须同时修改本文件、前端 `src/api/` 与后端实现的响应模型，并在 PR 描述中注明。
+
+当前 `backend/app/api/readonly.py` 是**契约桩**：字段与本文一致，实现为最小查询，
+待 #13 / #14 落地后按同一契约替换，前端无需改动。
+
+## 0. 通用约定
+
+- 前缀：所有接口以 `/api` 开头，JSON 编码，UTF-8。
+- 时间与数值：情感值 `score` 为 `[-1, 1]` 浮点；权重 `weight` 为非负整数。
+- 命名：响应字段一律 `snake_case`（与数据库列名一致），前端在视图层再做驼峰映射。
+- 错误体（`HTTPException`）：
+
+```json
+{ "detail": { "code": "WORK_NOT_FOUND", "message": "作品 99 不存在" } }
+```
+
+| HTTP | code | 场景 |
+|---|---|---|
+| 400 | `INVALID_ARGUMENT` | 参数缺失 / 超长 / 格式非法 |
+| 404 | `WORK_NOT_FOUND`、`CHARACTER_NOT_FOUND`、`CHAPTER_NOT_FOUND` | 资源不存在 |
+| 503 | `LLM_NOT_CONFIGURED`、`LLM_UNAVAILABLE` | 大模型未配置或不可用 |
+
+前端 `src/api/client.js` 会把上述结构归一化为 `ApiError{ message, status, code }`。
+
+## 1. 作品列表
+
+`GET /api/works`
+
+```json
+[
+  {
+    "id": 1,
+    "title": "红楼梦（演示节选）",
+    "author": "曹雪芹",
+    "chapter_count": 6,
+    "character_count": 8,
+    "relation_count": 11,
+    "sentiment_ready": true
+  }
+]
+```
+
+## 2. 人物关系图谱（#16）
+
+`GET /api/works/{work_id}/graph?min_weight=0&limit=200`
+
+```json
+{
+  "work_id": 1,
+  "nodes": [{ "id": 1, "name": "贾宝玉", "mention_count": 42, "alias_list": ["宝玉"] }],
+  "edges": [{ "source": 1, "target": 2, "weight": 28, "normalized_weight": 1.0 }],
+  "truncated": false
+}
+```
+
+- `limit` 默认取服务端 `GRAPH_NODE_LIMIT`（200）；节点按 `mention_count` 降序截断，
+  截断时 `truncated=true`，且 `edges` 只包含两端仍在 `nodes` 内的边。
+- **前端不做 `min_weight` 二次请求**：权重滑块在本地过滤可见性（`filterEdgesByWeight`），
+  因此 `min_weight` 参数保留但前端默认不传，避免拖动滑块造成重复请求与页面闪烁。
+
+## 3. 人物详情（#17）
+
+`GET /api/works/{work_id}/characters/{character_id}`
+
+```json
+{
+  "id": 2,
+  "work_id": 1,
+  "name": "林黛玉",
+  "alias_list": ["黛玉", "林妹妹"],
+  "mention_count": 38,
+  "relations": [
+    { "character_id": 1, "name": "贾宝玉", "weight": 28, "normalized_weight": 1.0 }
+  ],
+  "appearance": [{ "chapter_no": 3, "chapter_title": "第三回 林黛玉初进荣国府", "count": 4 }],
+  "total_chapters": 6
+}
+```
+
+- `relations` 必须按 `weight` 降序（同权重按 `character_id` 升序）。
+- `appearance` 只返回出现次数 > 0 的章节；`total_chapters` 用于校验横轴长度。
+
+## 4. 章节正文（#17 / #20 跳转目标）
+
+`GET /api/works/{work_id}/chapters/{chapter_no}`
+
+```json
+{
+  "work_id": 1,
+  "chapter_no": 3,
+  "title": "第三回 林黛玉初进荣国府",
+  "content": "黛玉入荣国府……",
+  "sentiment": { "score": 0.32, "status": "ok" }
+}
+```
+
+`sentiment` 可能为 `null`（尚未计算）。
+
+## 5. 情感曲线（#20）
+
+`GET /api/works/{work_id}/sentiment`
+
+```json
+{
+  "work_id": 1,
+  "total_chapters": 6,
+  "pending": false,
+  "points": [{ "chapter_no": 1, "title": "第一回", "score": 0.18, "status": "ok" }]
+}
+```
+
+- `points` 长度必须等于 `total_chapters`，按 `chapter_no` 升序。
+- 任一章节无情感记录时 `pending=true`，对应点 `status="pending"`、`score=0`；
+  前端据此展示「情感计算进行中」而不是报错。
