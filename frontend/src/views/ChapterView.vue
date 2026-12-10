@@ -1,8 +1,9 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
+import AiTextCard from '../components/AiTextCard.vue'
 import StatePanel from '../components/StatePanel.vue'
-import { fetchChapter } from '../api'
+import { fetchChapter, requestChapterSummary } from '../api'
 
 const route = useRoute()
 const router = useRouter()
@@ -11,6 +12,12 @@ const workId = route.params.workId
 const chapter = ref(null)
 const status = ref('loading')
 const errorMessage = ref('')
+
+const aiText = ref('')
+const aiCached = ref(false)
+const aiModel = ref('')
+const aiError = ref('')
+const aiLoading = ref(false)
 
 const paragraphs = computed(() => {
   const content = chapter.value?.content || ''
@@ -33,6 +40,21 @@ const sentimentTone = computed(() => {
   }
   return { label: `情感得分 ${score.toFixed(3)}（中性）`, type: 'info' }
 })
+
+async function generateSummary(refresh = false) {
+  aiLoading.value = true
+  aiError.value = ''
+  try {
+    const data = await requestChapterSummary(workId, route.params.chapterNo, { refresh })
+    aiText.value = data.summary || ''
+    aiCached.value = Boolean(data.cached)
+    aiModel.value = data.model || ''
+  } catch (error) {
+    aiError.value = error.message
+  } finally {
+    aiLoading.value = false
+  }
+}
 
 async function load() {
   status.value = 'loading'
@@ -95,12 +117,26 @@ load()
           <p v-if="!paragraphs.length" class="muted">本章暂无正文内容。</p>
         </div>
         <div class="chapter-actions">
+          <!-- 章节摘要：由用户显式触发，避免每打开一章就产生一次调用费用 -->
           <el-button size="small" :disabled="Number(chapter.chapter_no) <= 1" @click="goChapter(-1)">
             上一章
           </el-button>
           <el-button size="small" @click="goChapter(1)">下一章</el-button>
         </div>
       </div>
+
+      <AiTextCard
+        heading="章节摘要"
+        hint="点击生成后由大模型概括本章要点；同一章节重复生成会命中缓存，不重复计费。"
+        :text="aiText"
+        :cached="aiCached"
+        :model="aiModel"
+        :loading="aiLoading"
+        :error="aiError"
+        generate-text="生成摘要"
+        @generate="generateSummary(false)"
+        @refresh="generateSummary(true)"
+      />
     </template>
   </div>
 </template>

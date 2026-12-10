@@ -119,3 +119,71 @@
 - `points` 长度必须等于 `total_chapters`，按 `chapter_no` 升序。
 - 任一章节无情感记录时 `pending=true`，对应点 `status="pending"`、`score=0`；
   前端据此展示「情感计算进行中」而不是报错。
+
+## 6. 章节摘要（#18）
+
+`POST /api/works/{work_id}/chapters/{chapter_no}/summary`
+
+请求体（可省略，省略等价于 `refresh=false`）：
+
+```json
+{ "refresh": false }
+```
+
+响应：
+
+```json
+{
+  "work_id": 1,
+  "chapter_no": 3,
+  "summary": "黛玉初入荣国府……",
+  "cached": false,
+  "model": "demo-model",
+  "prompt_version": "v1"
+}
+```
+
+- 同一章节重复调用返回 `cached=true`，**不产生新的模型调用**；`refresh=true` 强制重算。
+- `LLM_API_KEY` 等未配置时返回 503 `LLM_NOT_CONFIGURED`，`message` 中列出缺失变量名。
+
+## 7. 人物小传（#18）
+
+`GET /api/works/{work_id}/characters/{character_id}/bio?refresh=false`
+
+```json
+{
+  "work_id": 1,
+  "character_id": 1,
+  "name": "贾宝玉",
+  "bio": "贾宝玉是荣国府的公子……",
+  "cached": false,
+  "model": "demo-model",
+  "prompt_version": "v1"
+}
+```
+
+## 8. RAG 问答（#19）
+
+`POST /api/works/{work_id}/qa`
+
+```json
+{ "question": "宝玉与黛玉初次相见在第几回？", "top_k": 4 }
+```
+
+```json
+{
+  "work_id": 1,
+  "question": "……",
+  "answer": "……[E1]",
+  "found": true,
+  "degraded": false,
+  "evidence": [
+    { "chapter_no": 3, "chapter_title": "第三回 林黛玉初进荣国府", "snippet": "……", "score": 3 }
+  ]
+}
+```
+
+- `question` 为空或超过 300 字返回 400 `INVALID_ARGUMENT`。
+- 检索无证据时 `found=false`、`answer` 固定为「原文中未找到与问题相关的证据，无法给出有依据的答案。」，
+  不调用大模型（不产生费用）。
+- 大模型不可用返回 503 `LLM_UNAVAILABLE`，前端仅问答区域降级。

@@ -12,7 +12,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import Engine
 from sqlalchemy.orm import sessionmaker
 
+from app.ai.client import LLMClient
+from app.ai.service import AiService
 from app.api.readonly import router as readonly_router
+from app.api.routes_ai import router as ai_router
 from app.api.settings import AppSettings
 from app.db import init_db, make_engine, make_session_factory
 
@@ -22,6 +25,7 @@ def create_app(
     *,
     engine: Engine | None = None,
     session_factory: sessionmaker | None = None,
+    llm_client: LLMClient | None = None,
 ) -> FastAPI:
     """构建应用实例。传入 engine / session_factory 便于测试注入内存库。"""
 
@@ -38,6 +42,7 @@ def create_app(
     )
     app.state.settings = settings
     app.state.session_factory = session_factory
+    app.state.ai_service = AiService(llm_client or LLMClient(settings.llm))
 
     app.add_middleware(
         CORSMiddleware,
@@ -47,6 +52,7 @@ def create_app(
         allow_headers=["*"],
     )
     app.include_router(readonly_router)
+    app.include_router(ai_router)
     return app
 
 

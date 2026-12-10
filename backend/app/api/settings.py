@@ -6,6 +6,8 @@ import os
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 
+from app.ai.config import LLMSettings
+
 DEFAULT_DATABASE_URL = "sqlite:///./novel_graph_dev.db"
 DEFAULT_CORS_ORIGINS = ("http://localhost:5173", "http://127.0.0.1:5173")
 DEFAULT_GRAPH_NODE_LIMIT = 200
@@ -25,6 +27,7 @@ class AppSettings:
     database_url: str = DEFAULT_DATABASE_URL
     cors_origins: tuple[str, ...] = field(default_factory=lambda: DEFAULT_CORS_ORIGINS)
     graph_node_limit: int = DEFAULT_GRAPH_NODE_LIMIT
+    llm: LLMSettings = field(default_factory=LLMSettings.from_env)
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> AppSettings:

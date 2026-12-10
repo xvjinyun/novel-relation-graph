@@ -4,6 +4,7 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 
 vi.mock('../../src/api', () => ({
   fetchCharacter: vi.fn(),
+  requestCharacterBio: vi.fn(),
   fetchChapter: vi.fn(),
   fetchGraph: vi.fn(),
   fetchWorks: vi.fn()
@@ -18,7 +19,7 @@ vi.mock('../../src/components/BaseChart.vue', () => ({
   }
 }))
 
-const { fetchCharacter } = await import('../../src/api')
+const { fetchCharacter, requestCharacterBio } = await import('../../src/api')
 const CharacterView = (await import('../../src/views/CharacterView.vue')).default
 
 const CHARACTER = {
@@ -56,6 +57,7 @@ async function mountView() {
 
 beforeEach(() => {
   fetchCharacter.mockReset()
+  requestCharacterBio.mockReset()
 })
 
 describe('人物详情页', () => {
@@ -126,5 +128,29 @@ describe('人物详情页', () => {
 
     expect(wrapper.text()).toContain('资源不存在')
     expect(wrapper.find('[data-test="character-identity"]').exists()).toBe(false)
+  })
+})
+
+describe('人物小传（AI）', () => {
+  it('点击生成后展示小传并支持重新生成', async () => {
+    fetchCharacter.mockResolvedValue(CHARACTER)
+    requestCharacterBio.mockResolvedValue({
+      work_id: 1,
+      character_id: 2,
+      name: '林黛玉',
+      bio: '林黛玉出身书香门第，与贾宝玉情意相投。',
+      cached: false,
+      model: 'demo-model'
+    })
+    const { wrapper } = await mountView()
+
+    await wrapper.find('[data-test="ai-generate"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-test="ai-text"]').text()).toContain('林黛玉出身书香门第')
+    expect(requestCharacterBio).toHaveBeenCalledWith('1', '2', { refresh: false })
+
+    await wrapper.find('[data-test="ai-refresh"]').trigger('click')
+    await flushPromises()
+    expect(requestCharacterBio).toHaveBeenLastCalledWith('1', '2', { refresh: true })
   })
 })

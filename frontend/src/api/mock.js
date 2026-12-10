@@ -1,3 +1,5 @@
+import aiBio from '../mock/ai-bio.json'
+import aiSummary from '../mock/ai-summary.json'
 import character1 from '../mock/character-1.json'
 import character2 from '../mock/character-2.json'
 import chapter1 from '../mock/chapters/1.json'
@@ -57,4 +59,12 @@ export function mockGetChapter(workId, chapterNo) {
 export function mockGetSentiment(workId) {
   const data = String(sentimentData.work_id) === String(workId) ? sentimentData : null
   return delay(data || { work_id: Number(workId), total_chapters: 0, pending: true, points: [] })
+}
+
+export function mockSummarizeChapter(workId, chapterNo) {
+  return delay({ ...aiSummary, work_id: Number(workId), chapter_no: Number(chapterNo) })
+}
+
+export function mockGetCharacterBio(workId, characterId) {
+  return delay({ ...aiBio, work_id: Number(workId), character_id: Number(characterId) })
 }

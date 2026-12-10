@@ -2,9 +2,11 @@ import { request } from './client'
 import {
   mockGetCharacter,
   mockGetChapter,
+  mockGetCharacterBio,
   mockGetGraph,
   mockGetSentiment,
-  mockListWorks
+  mockListWorks,
+  mockSummarizeChapter
 } from './mock'
 
 /** 演示兜底：VITE_USE_MOCK=1 时全部走静态 JSON，不依赖后端 / MySQL / ES。 */
@@ -40,4 +42,27 @@ export function fetchSentiment(workId) {
   return USE_MOCK
     ? mockGetSentiment(workId)
     : request({ url: `/works/${workId}/sentiment` })
+}
+
+/** 生成章节摘要（结果在后端入库缓存，重复调用不会再次计费）。 */
+export function requestChapterSummary(workId, chapterNo, { refresh = false } = {}) {
+  if (USE_MOCK) {
+    return mockSummarizeChapter(workId, chapterNo)
+  }
+  return request({
+    url: `/works/${workId}/chapters/${chapterNo}/summary`,
+    method: 'post',
+    data: { refresh }
+  })
+}
+
+/** 生成人物小传。 */
+export function requestCharacterBio(workId, characterId, { refresh = false } = {}) {
+  if (USE_MOCK) {
+    return mockGetCharacterBio(workId, characterId)
+  }
+  return request({
+    url: `/works/${workId}/characters/${characterId}/bio`,
+    params: { refresh }
+  })
 }
