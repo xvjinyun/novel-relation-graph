@@ -51,6 +51,9 @@ onMounted(load)
           <RouterLink :to="`/works/${work.id}/sentiment`">
             <el-button size="small" data-test="open-sentiment">情感曲线</el-button>
           </RouterLink>
+          <RouterLink :to="`/works/${work.id}/qa`">
+            <el-button size="small" data-test="open-qa">智能问答</el-button>
+          </RouterLink>
         </div>
       </article>
     </div>

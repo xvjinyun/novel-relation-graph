@@ -9,6 +9,7 @@ import chapter4 from '../mock/chapters/4.json'
 import chapter5 from '../mock/chapters/5.json'
 import chapter6 from '../mock/chapters/6.json'
 import graphData from '../mock/graph.json'
+import qaData from '../mock/qa.json'
 import sentimentData from '../mock/sentiment.json'
 import worksData from '../mock/works.json'
 
@@ -68,4 +69,8 @@ export function mockSummarizeChapter(workId, chapterNo) {
 
 export function mockGetCharacterBio(workId, characterId) {
   return delay({ ...aiBio, work_id: Number(workId), character_id: Number(characterId) })
+}
+
+export function mockAskQuestion(workId, question) {
+  return delay({ ...qaData, work_id: Number(workId), question })
 }

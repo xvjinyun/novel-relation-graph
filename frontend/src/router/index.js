@@ -26,6 +26,12 @@ const routes = [
     meta: { title: '情感曲线' }
   },
   {
+    path: '/works/:workId/qa',
+    name: 'qa',
+    component: () => import('../views/QaView.vue'),
+    meta: { title: '智能问答' }
+  },
+  {
     path: '/works/:workId/chapters/:chapterNo',
     name: 'chapter',
     component: () => import('../views/ChapterView.vue'),

@@ -1,0 +1,20 @@
+{
+  "work_id": 1,
+  "question": "宝玉和黛玉第一次见面是在第几回？",
+  "answer": "宝玉与黛玉第一次相见在第三回：黛玉初进荣国府，宝玉一见便笑道「这个妹妹我曾见过的」，二人由此结识[E1]。",
+  "found": true,
+  "source": "db",
+  "degraded": false,
+  "citations": [
+    1
+  ],
+  "evidence": [
+    {
+      "chapter_no": 3,
+      "chapter_title": "第三回 林黛玉初进荣国府",
+      "snippet": "……黛玉入荣国府，拜见外祖母贾母，祖孙相拥而泣。……贾宝玉初见黛玉，惊为故人，言曾见过这个妹妹。……",
+      "score": 4
+    }
+  ],
+  "model": "demo-mock-model"
+}
