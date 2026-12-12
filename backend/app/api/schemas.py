@@ -71,6 +71,8 @@ class ChapterDetail(BaseModel):
     title: str | None = None
     content: str = ""
     sentiment: ChapterSentiment | None = None
+    # 全书章节总数：前端据此判断「下一章」是否还能点，避免跳到不存在的章节
+    total_chapters: int = 0
 
 
 class SentimentPoint(BaseModel):

@@ -18,7 +18,8 @@ const CHAPTER = {
   chapter_no: 3,
   title: '第三回 林黛玉初进荣国府',
   content: '黛玉入荣国府，拜见外祖母贾母。\n宝玉初见黛玉，惊为故人。',
-  sentiment: { score: 0.32, status: 'ok' }
+  sentiment: { score: 0.32, status: 'ok' },
+  total_chapters: 6
 }
 
 async function mountView(chapterNo = 3) {
@@ -65,6 +66,54 @@ describe('章节正文页', () => {
     fetchChapter.mockRejectedValue(new ApiError('章节不存在', { status: 404 }))
     const { wrapper } = await mountView(99)
     expect(wrapper.text()).toContain('资源不存在')
+  })
+})
+
+describe('上一章 / 下一章', () => {
+  it('点「下一章」后正文更新为新章节，而不是停在原章节', async () => {
+    fetchChapter.mockImplementation((workId, chapterNo) =>
+      Promise.resolve(
+        chapterNo === '4'
+          ? {
+              work_id: 1,
+              chapter_no: 4,
+              title: '第四回 薄命女偏逢薄命郎',
+              content: '葫芦僧判断葫芦案。',
+              sentiment: { score: -0.2, status: 'ok' },
+              total_chapters: 6
+            }
+          : CHAPTER
+      )
+    )
+    const { wrapper, router } = await mountView(3)
+    expect(wrapper.find('[data-test="chapter-title"]').text()).toContain('第三回')
+
+    await wrapper.find('[data-test="next-chapter"]').trigger('click')
+    await flushPromises()
+
+    expect(router.currentRoute.value.path).toBe('/works/1/chapters/4')
+    expect(fetchChapter).toHaveBeenCalledTimes(2)
+    expect(wrapper.find('[data-test="chapter-title"]').text()).toContain('第四回')
+    expect(wrapper.find('[data-test="chapter-content"]').text()).toContain('葫芦僧')
+  })
+
+  it('最后一章的「下一章」被禁用，不会跳到不存在的章节', async () => {
+    fetchChapter.mockResolvedValue({ ...CHAPTER, chapter_no: 6, title: '第六回' })
+    const { wrapper, router } = await mountView(6)
+
+    const next = wrapper.find('[data-test="next-chapter"]')
+    expect(next.classes()).toContain('is-disabled')
+    expect(wrapper.text()).toContain('已是最后一章')
+
+    await next.trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.path).toBe('/works/1/chapters/6')
+  })
+
+  it('第一章的「上一章」被禁用', async () => {
+    fetchChapter.mockResolvedValue({ ...CHAPTER, chapter_no: 1, title: '第一回' })
+    const { wrapper } = await mountView(1)
+    expect(wrapper.find('[data-test="prev-chapter"]').classes()).toContain('is-disabled')
   })
 })
 

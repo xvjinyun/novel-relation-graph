@@ -224,6 +224,9 @@ def get_chapter(
     if chapter is None:
         raise _not_found("CHAPTER_NOT_FOUND", f"第 {chapter_no} 章不存在")
     sentiment = session.scalar(select(Sentiment).where(Sentiment.chapter_id == chapter.id))
+    total_chapters = session.scalar(
+        select(func.count()).select_from(Chapter).where(Chapter.work_id == work_id)
+    )
     return ChapterDetail(
         work_id=work_id,
         chapter_no=chapter.chapter_no,
@@ -234,6 +237,7 @@ def get_chapter(
             if sentiment is not None
             else None
         ),
+        total_chapters=int(total_chapters or 0),
     )
 
 

@@ -53,7 +53,8 @@ export function mockGetChapter(workId, chapterNo) {
   if (!data) {
     return Promise.reject(notFound('CHAPTER_NOT_FOUND', `第 ${chapterNo} 章不存在`))
   }
-  return delay(data)
+  // 与后端一致：带上全书章节总数，前端据此刻判断「下一章」是否可点
+  return delay({ ...data, total_chapters: CHAPTERS.length })
 }
 
 export function mockGetSentiment(workId) {

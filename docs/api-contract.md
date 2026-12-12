@@ -97,11 +97,14 @@
   "chapter_no": 3,
   "title": "第三回 林黛玉初进荣国府",
   "content": "黛玉入荣国府……",
-  "sentiment": { "score": 0.32, "status": "ok" }
+  "sentiment": { "score": 0.32, "status": "ok" },
+  "total_chapters": 6
 }
 ```
 
-`sentiment` 可能为 `null`（尚未计算）。
+- `sentiment` 可能为 `null`（尚未计算）。
+- `total_chapters` 为全书章节总数：前端据此判断「下一章」是否可点，
+  避免在末章继续跳转落到 404。该字段缺省为 `0`，此时前端一律禁用「下一章」。
 
 ## 5. 情感曲线（#20）
 
