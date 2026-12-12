@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import BaseChart from '../components/BaseChart.vue'
 import StatePanel from '../components/StatePanel.vue'
@@ -8,7 +8,10 @@ import { buildAppearanceOption } from '../utils/chart'
 
 const route = useRoute()
 const router = useRouter()
-const workId = route.params.workId
+// 路由参数要随跳转更新：/characters/2 → /characters/1 是同一条路由记录，
+// 组件会被复用、setup 不会重跑，用 computed + watch 才能在原地刷新。
+const workId = computed(() => route.params.workId)
+const characterId = computed(() => route.params.characterId)
 
 const character = ref(null)
 const status = ref('loading')
@@ -25,8 +28,9 @@ const chartOption = computed(() => {
 async function load() {
   status.value = 'loading'
   errorMessage.value = ''
+  character.value = null // 先清掉上一个人物，避免切换时闪现旧数据
   try {
-    character.value = await fetchCharacter(workId, route.params.characterId)
+    character.value = await fetchCharacter(workId.value, characterId.value)
     status.value = 'ready'
   } catch (error) {
     character.value = null
@@ -41,14 +45,14 @@ async function load() {
 
 function openChapter(index) {
   const chapterNo = index + 1
-  router.push(`/works/${workId}/chapters/${chapterNo}`)
+  router.push(`/works/${workId.value}/chapters/${chapterNo}`)
 }
 
 function openRelated(characterId) {
-  router.push(`/works/${workId}/characters/${characterId}`)
+  router.push(`/works/${workId.value}/characters/${characterId}`)
 }
 
-load()
+watch(() => [route.params.workId, route.params.characterId], load, { immediate: true })
 </script>
 
 <template>

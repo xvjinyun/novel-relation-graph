@@ -94,6 +94,24 @@ describe('人物详情页', () => {
     expect(router.currentRoute.value.path).toBe('/works/1/chapters/3')
   })
 
+  it('切换到另一人物时原地刷新为新人物的数据', async () => {
+    fetchCharacter.mockImplementation((workId, characterId) =>
+      Promise.resolve(
+        characterId === '2'
+          ? CHARACTER
+          : { ...CHARACTER, id: 3, name: '薛宝钗', mention_count: 9, relations: [] }
+      )
+    )
+    const { wrapper, router } = await mountView()
+    expect(wrapper.find('[data-test="character-name"]').text()).toBe('林黛玉')
+
+    router.push('/works/1/characters/3')
+    await flushPromises()
+
+    expect(fetchCharacter).toHaveBeenCalledTimes(2)
+    expect(wrapper.find('[data-test="character-name"]').text()).toBe('薛宝钗')
+  })
+
   it('人物无关系时展示空状态提示', async () => {
     fetchCharacter.mockResolvedValue({ ...CHARACTER, relations: [] })
     const { wrapper } = await mountView()
