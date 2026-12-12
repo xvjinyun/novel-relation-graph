@@ -107,7 +107,7 @@
 
 | 机制 | 位置 | 行为 |
 |---|---|---|
-| 结果入库缓存 | `app/ai/cache.py` + `ai_cache` 表 | 同键直接返回，`cached=true` |
+| 结果入库缓存 | `app/ai/cache.py` + `ai_cache` 表 | 摘要 / 小传 / 问答共用，同键直接返回，`cached=true` |
 | 显式重算 | 请求体 `refresh` / 查询参数 `refresh` | 缓存命中时也强制重新生成 |
 | 调用限流 | `LLMClient._throttle`（默认 20 次/分钟） | 滑动 60 秒窗口，超限等待而非报错 |
 | 失败重试 | `LLMClient.chat`（默认 3 次，退避 1s/2s） | 仅超时 / 429 / 5xx / 空响应重试；4xx 不重试 |

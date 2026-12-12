@@ -5,6 +5,7 @@ import {
   mockGetCharacterBio,
   mockGetGraph,
   mockGetSentiment,
+  mockAskQuestion,
   mockListWorks,
   mockSummarizeChapter
 } from './mock'
@@ -64,5 +65,17 @@ export function requestCharacterBio(workId, characterId, { refresh = false } = {
   return request({
     url: `/works/${workId}/characters/${characterId}/bio`,
     params: { refresh }
+  })
+}
+
+/** RAG 问答：返回答案与可溯源证据列表。 */
+export function askQuestion(workId, question, { topK = 4 } = {}) {
+  if (USE_MOCK) {
+    return mockAskQuestion(workId, question)
+  }
+  return request({
+    url: `/works/${workId}/qa`,
+    method: 'post',
+    data: { question, top_k: topK }
   })
 }

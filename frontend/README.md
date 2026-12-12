@@ -55,5 +55,10 @@ VITE_USE_MOCK=1 npm run dev    # 全部页面读 src/mock/*.json
 | `/works/:workId/characters/:characterId` | 人物详情（出场曲线 + 关系列表） | #17 |
 | `/works/:workId/chapters/:chapterNo` | 章节正文（曲线与证据跳转目标） | #17 / #20 |
 | `/works/:workId/sentiment` | 情感曲线 | #20 |
+| `/works/:workId/qa` | 智能问答（RAG + 证据溯源） | #19 |
+
+AI 能力（章节摘要 / 人物小传 / 问答）由 `backend/app/api/routes_ai.py`、`routes_qa.py` 提供，
+提示词与降级策略见 [`docs/ai-dev-experience.md`](../docs/ai-dev-experience.md)，
+演示流程与兜底方案见 [`docs/demo-script.md`](../docs/demo-script.md)。
 
 接口字段以 [`docs/api-contract.md`](../docs/api-contract.md) 为准。

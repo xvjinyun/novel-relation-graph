@@ -28,7 +28,8 @@ async function mountView() {
     routes: [
       { path: '/', component: WorkListView },
       { path: '/works/:workId/graph', component: { template: '<div />' } },
-      { path: '/works/:workId/sentiment', component: { template: '<div />' } }
+      { path: '/works/:workId/sentiment', component: { template: '<div />' } },
+      { path: '/works/:workId/qa', component: { template: '<div />' } }
     ]
   })
   router.push('/')

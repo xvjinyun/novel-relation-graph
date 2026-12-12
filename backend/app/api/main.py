@@ -13,9 +13,12 @@ from sqlalchemy import Engine
 from sqlalchemy.orm import sessionmaker
 
 from app.ai.client import LLMClient
+from app.ai.rag import RagService
 from app.ai.service import AiService
 from app.api.readonly import router as readonly_router
+from app.api.retrieval import DbKeywordRetriever, ElasticsearchRetriever, SearchService
 from app.api.routes_ai import router as ai_router
+from app.api.routes_qa import router as qa_router
 from app.api.settings import AppSettings
 from app.db import init_db, make_engine, make_session_factory
 
@@ -26,6 +29,7 @@ def create_app(
     engine: Engine | None = None,
     session_factory: sessionmaker | None = None,
     llm_client: LLMClient | None = None,
+    search_service: SearchService | None = None,
 ) -> FastAPI:
     """构建应用实例。传入 engine / session_factory 便于测试注入内存库。"""
 
@@ -52,8 +56,17 @@ def create_app(
     )
     app.state.settings = settings
     app.state.session_factory = session_factory
+    if search_service is None:
+        if settings.es_url:
+            search_service = SearchService(
+                ElasticsearchRetriever(settings.es_url, settings.es_index), source="es"
+            )
+        else:
+            search_service = SearchService(DbKeywordRetriever(), source="db")
     app.state.llm_client = llm
     app.state.ai_service = AiService(llm)
+    app.state.search_service = search_service
+    app.state.rag_service = RagService(llm, search_service)
 
     app.add_middleware(
         CORSMiddleware,
@@ -64,6 +77,7 @@ def create_app(
     )
     app.include_router(readonly_router)
     app.include_router(ai_router)
+    app.include_router(qa_router)
     return app
 
 

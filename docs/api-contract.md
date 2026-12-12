@@ -179,14 +179,22 @@
   "question": "……",
   "answer": "……[E1]",
   "found": true,
+  "source": "db",
   "degraded": false,
+  "cached": false,
+  "citations": [1],
   "evidence": [
     { "chapter_no": 3, "chapter_title": "第三回 林黛玉初进荣国府", "snippet": "……", "score": 3 }
-  ]
+  ],
+  "model": "……"
 }
 ```
 
 - `question` 为空或超过 300 字返回 400 `INVALID_ARGUMENT`。
 - 检索无证据时 `found=false`、`answer` 固定为「原文中未找到与问题相关的证据，无法给出有依据的答案。」，
   不调用大模型（不产生费用）。
+- `found` 的判据是**能否解析出落在 `evidence` 范围内的 `[E编号]`**，
+  而不是答案里有没有「未找到」这类字眼——正常答案里提到「未找到」不会被误判为无依据。
+- `cached=true` 表示命中 `ai_cache`（键含问题摘要、`top_k` 与 `PROMPT_VERSION`），
+  同一问题重复提问不会二次计费；命中时仍重新检索，保证引用编号与当前证据一致。
 - 大模型不可用返回 503 `LLM_UNAVAILABLE`，前端仅问答区域降级。
