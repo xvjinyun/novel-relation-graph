@@ -112,6 +112,20 @@ describe('情感曲线页', () => {
     expect(wrapper.findComponent({ name: 'BaseChart' }).exists()).toBe(true)
   })
 
+  it('作品没有章节时给出空状态，而不是一直「计算中」', async () => {
+    fetchSentiment.mockResolvedValue({
+      work_id: 1,
+      total_chapters: 0,
+      pending: true,
+      points: []
+    })
+    const { wrapper } = await mountView()
+
+    expect(wrapper.find('[data-test="state-panel"]').classes()).toContain('state-empty')
+    expect(wrapper.text()).toContain('该作品还没有章节')
+    expect(wrapper.text()).not.toContain('情感计算进行中')
+  })
+
   it('接口报错时展示错误提示且不白屏', async () => {
     fetchSentiment.mockRejectedValue(new Error('情感接口不可用'))
     const { wrapper } = await mountView()

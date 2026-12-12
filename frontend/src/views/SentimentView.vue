@@ -26,9 +26,11 @@ async function load() {
     const data = await fetchSentiment(workId)
     sentiment.value = data
     const points = data.points || []
-    if (!points.length) {
-      status.value = 'pending'
-    } else if (data.pending && points.every((point) => point.status === 'pending')) {
+    const total = Number(data.total_chapters) || 0
+    if (total === 0) {
+      // 作品本身没有章节：不是「算得慢」，再等也不会有结果，必须与 pending 区分
+      status.value = 'empty'
+    } else if (!points.length || points.every((point) => point.status === 'pending')) {
       status.value = 'pending'
     } else {
       status.value = 'ready'
@@ -83,6 +85,13 @@ load()
       status="pending"
       title="情感计算进行中"
       message="该作品的情感值尚未生成完成，完成后刷新本页即可查看曲线。"
+    />
+
+    <StatePanel
+      v-else-if="status === 'empty'"
+      status="empty"
+      title="该作品还没有章节"
+      message="尚未导入任何章节正文，情感曲线暂不可用；导入章节并完成情感计算后会自动出现。"
     />
 
     <template v-else>

@@ -35,6 +35,19 @@ describe('情感曲线配置', () => {
     expect(POSITIVE_COLOR).not.toBe(NEGATIVE_COLOR)
   })
 
+  it('正负区间都有对称底色，负区间不是空白', () => {
+    const option = buildSentimentOption(points)
+    const areas = option.series[0].markArea.data
+    expect(areas).toHaveLength(2)
+
+    const [positiveArea, negativeArea] = areas
+    expect(positiveArea[0].yAxis).toBe(0)
+    expect(positiveArea[1].yAxis).toBe(1)
+    expect(negativeArea[0].yAxis).toBe(-1)
+    expect(negativeArea[1].yAxis).toBe(0)
+    expect(negativeArea[0].itemStyle.color).not.toBe(positiveArea[0].itemStyle.color)
+  })
+
   it('空数据也能生成合法配置，不抛异常', () => {
     const option = buildSentimentOption([])
     expect(option.xAxis.data).toEqual([])
