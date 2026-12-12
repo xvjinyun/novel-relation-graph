@@ -139,13 +139,15 @@ jobs:
             echo "ready=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: 安装依赖 / Lint / 构建
+      - name: 安装依赖 / Lint / 测试 / 构建
         if: steps.probe.outputs.ready == 'true'
         working-directory: frontend
         run: |
           set -e
           if [ "${{ steps.probe.outputs.npm }}" = "ci" ]; then npm ci; else npm install; fi
           npm run lint --if-present
+          # 单测必须进门禁：只跑 lint + build 时，用例再多也没有被执行过
+          npm run test --if-present
           npm run build --if-present
 
       - name: 骨架未建立（本轮跳过）
