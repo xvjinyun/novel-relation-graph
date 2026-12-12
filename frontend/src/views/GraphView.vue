@@ -135,6 +135,12 @@ load()
           <p class="muted">
             节点大小范围 {{ sizeRange.min }}–{{ sizeRange.max }} 次频次映射为 24–56 px
           </p>
+          <RouterLink
+            :to="`/works/${workId}/characters/${selectedNode.id}`"
+            data-test="open-character"
+          >
+            <el-button type="primary" size="small">查看人物详情</el-button>
+          </RouterLink>
         </template>
         <span v-else class="muted">点击图中节点查看人物名称与总频次</span>
       </div>
