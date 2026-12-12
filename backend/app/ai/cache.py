@@ -1,28 +1,18 @@
-"""AI 结果缓存（避免同一章节/人物重复调用大模型产生费用）。
+"""AI 结果缓存读写（避免同一章节/人物/问题重复调用大模型产生费用）。
 
-缓存键包含提示词版本号，提示词一改即自然失效，避免旧答案干扰新效果评估。
+表结构定义在 `app/models/entities.py`（与 ER 图、Alembic 迁移同源），本模块只负责读写：
+- 缓存键包含 `PROMPT_VERSION`，提示词一改即自然失效，避免旧答案干扰新效果评估；
+- 读不到或 payload 为空都视为未命中，调用方据此决定是否真正请求模型。
 """
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 
-from sqlalchemy import JSON, DateTime, String, select
-from sqlalchemy.orm import Mapped, Session, mapped_column
+from app.models.entities import AiCache
 
-from app.models.entities import Base
-
-
-class AiCache(Base):
-    __tablename__ = "ai_cache"
-
-    key: Mapped[str] = mapped_column(String(160), primary_key=True)
-    kind: Mapped[str] = mapped_column(String(32), default="summary")
-    payload: Mapped[dict] = mapped_column(JSON, default=dict)
-    model: Mapped[str | None] = mapped_column(String(64), default=None)
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=lambda: datetime.now(UTC)
-    )
+__all__ = ["AiCache", "AiCacheStore"]
 
 
 class AiCacheStore:

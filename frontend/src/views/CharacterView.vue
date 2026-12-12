@@ -54,7 +54,7 @@ async function generateBio(refresh = false) {
   bioLoading.value = true
   bioError.value = ''
   try {
-    const data = await requestCharacterBio(workId, route.params.characterId, { refresh })
+    const data = await requestCharacterBio(workId.value, String(characterId.value), { refresh })
     bioText.value = data.bio || ''
     bioCached.value = Boolean(data.cached)
     bioModel.value = data.model || ''

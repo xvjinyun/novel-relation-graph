@@ -137,3 +137,22 @@ class CrawlRun(Base):
         DateTime(timezone=True), default=lambda: datetime.now(UTC)
     )
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
+
+
+class AiCache(Base):
+    """AI 结果缓存（#18 摘要 / 小传，#19 问答共用）。
+
+    表定义必须留在 `entities.py`：设计说明书的 ER 图与 #11 的 Alembic 迁移都以本模块
+    为唯一事实来源，放在 `app/ai/` 里会被漏掉（少一张表）。
+    缓存键包含 `PROMPT_VERSION`，提示词一改即自然失效。
+    """
+
+    __tablename__ = "ai_cache"
+
+    key: Mapped[str] = mapped_column(String(160), primary_key=True)
+    kind: Mapped[str] = mapped_column(String(32), default="summary")
+    payload: Mapped[dict] = mapped_column(JSON, default=dict)
+    model: Mapped[str | None] = mapped_column(String(64), default=None)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(UTC)
+    )

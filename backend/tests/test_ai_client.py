@@ -137,3 +137,51 @@ def test_rate_limit_waits_before_exceeding_per_minute():
     client.chat("第三问")
 
     assert sleeps and sleeps[0] > 0
+
+
+def test_http_client_is_reused_and_closed(monkeypatch):
+    """未注入客户端时应复用同一个连接池，而不是每次调用新建一个。"""
+
+    created = []
+
+    class FakeHttpClient:
+        def __init__(self, **_kwargs):
+            self.closed = False
+            created.append(self)
+
+        def post(self, *_args, **_kwargs):
+            return ok_body("复用连接后返回的内容。")
+
+        def close(self):
+            self.closed = True
+
+    monkeypatch.setattr("app.ai.client.httpx.Client", FakeHttpClient)
+
+    client = LLMClient(make_settings())
+    assert client.chat("第一问") == "复用连接后返回的内容。"
+    assert client.chat("第二问") == "复用连接后返回的内容。"
+    assert len(created) == 1, "两次调用应复用同一个 httpx.Client"
+
+    client.close()
+    assert created[0].closed is True
+
+
+def test_unavailable_error_carries_actual_attempts():
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(503, json={"error": "unavailable"})
+
+    client = make_client(handler, settings=make_settings(max_attempts=2), sleeps=[])
+    with pytest.raises(LLMUnavailable) as excinfo:
+        client.chat("你好")
+    assert excinfo.value.attempts == 2
+
+
+def test_error_message_prints_actual_retry_count():
+    from app.ai.prompts import message_for_error
+
+    with_count = message_for_error(LLMUnavailable("boom", attempts=5))
+    assert "已重试 5 次" in with_count
+
+    # 没走重试的失败（如输出过短）不应凭空出现次数
+    without_count = message_for_error(LLMUnavailable("模型返回内容过短"))
+    assert "已重试" not in without_count

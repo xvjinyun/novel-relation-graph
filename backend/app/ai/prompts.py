@@ -115,5 +115,11 @@ def message_for_error(exc: Exception) -> str:
             + " 后重试；其余功能不受影响。"
         )
     if isinstance(exc, LLMUnavailable):
-        return "大模型服务暂时不可用（已重试 3 次），请稍后再试；其余页面可正常使用。"
+        # 次数来自 LLM_MAX_ATTEMPTS，不能在文案里写死；未重试（如输出过短）时不给次数
+        if exc.attempts:
+            return (
+                f"大模型服务暂时不可用（已重试 {exc.attempts} 次），"
+                "请稍后再试；其余页面可正常使用。"
+            )
+        return "大模型服务暂时不可用，请稍后再试；其余页面可正常使用。"
     return "AI 能力暂时不可用，请稍后再试。"

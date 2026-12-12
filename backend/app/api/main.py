@@ -35,14 +35,25 @@ def create_app(
         init_db(engine)
         session_factory = make_session_factory(engine)
 
+    llm = llm_client or LLMClient(settings.llm)
+
+    async def lifespan(app: FastAPI):
+        yield
+        # 进程退出时释放大模型客户端内部持有的连接池
+        close = getattr(llm, "close", None)
+        if callable(close):
+            close()
+
     app = FastAPI(
         title="小说人物关系图谱生成器 · API",
         version="0.2.0",
         description="展示层与 AI 层接口。只读接口为契约桩，待 #13 / #14 落地后按同一契约替换。",
+        lifespan=lifespan,
     )
     app.state.settings = settings
     app.state.session_factory = session_factory
-    app.state.ai_service = AiService(llm_client or LLMClient(settings.llm))
+    app.state.llm_client = llm
+    app.state.ai_service = AiService(llm)
 
     app.add_middleware(
         CORSMiddleware,

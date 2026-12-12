@@ -111,12 +111,13 @@
 | 显式重算 | 请求体 `refresh` / 查询参数 `refresh` | 缓存命中时也强制重新生成 |
 | 调用限流 | `LLMClient._throttle`（默认 20 次/分钟） | 滑动 60 秒窗口，超限等待而非报错 |
 | 失败重试 | `LLMClient.chat`（默认 3 次，退避 1s/2s） | 仅超时 / 429 / 5xx / 空响应重试；4xx 不重试 |
+| 连接复用 | `LLMClient._http_client()` | 进程内复用一个 `httpx.Client`，退出时 `close()` 释放连接池 |
 | Key 缺失 | `LLMSettings.missing_fields()` | 503 + 明确列出缺失的环境变量名 |
-| 模型不可用 | `LLMUnavailable` | 503 + 「已重试 3 次，请稍后再试；其余页面可正常使用」 |
+| 模型不可用 | `LLMUnavailable(attempts=N)` | 503 + 「已重试 N 次，请稍后再试」，次数取自 `LLM_MAX_ATTEMPTS`，不写死 |
 | 演示兜底 | `frontend/src/mock/ai-summary.json`、`ai-bio.json` | `VITE_USE_MOCK=1` 时零依赖演示 |
 
-`ai_cache` 表在当前分支以 SQLAlchemy 模型声明，随 `init_db()` 建表；
-正式环境由 #11 的 Alembic 迁移纳管（已在本文与 PR 描述中标注，避免与迁移脚本冲突）。
+`ai_cache` 表定义在 `app/models/entities.py`（与 ER 图、#11 的 Alembic 迁移同一来源），
+`app/ai/cache.py` 只负责读写，随 `init_db()` 建表。
 
 ---
 

@@ -31,7 +31,15 @@ class LLMNotConfigured(LLMError):
 
 
 class LLMUnavailable(LLMError):
-    """模型不可用（超时、错误码、重试耗尽）。"""
+    """模型不可用（超时、错误码、重试耗尽）。
+
+    `attempts` 记录实际重试次数（仅在重试耗尽时有值），用于生成「已重试 N 次」文案，
+    避免把次数写死在提示语里。
+    """
+
+    def __init__(self, message: str = "大模型服务暂时不可用", *, attempts: int | None = None):
+        self.attempts = attempts
+        super().__init__(message)
 
 
 class _Retryable(Exception):
@@ -49,6 +57,9 @@ class LLMClient:
     ):
         self.settings = settings or LLMSettings.from_env()
         self._http = http_client
+        # 未注入客户端时复用同一个 httpx.Client：整本摘要要调用上百次，
+        # 每次新建且不关闭会不断堆积连接与socket。
+        self._owned_http: httpx.Client | None = None
         self._sleep = sleep
         self._clock = clock
         self._calls: deque[float] = deque()
@@ -87,7 +98,23 @@ class LLMClient:
                 last_error = exc
                 if attempt < settings.max_attempts:
                     self._sleep(settings.backoff_seconds * attempt)
-        raise LLMUnavailable(f"大模型连续 {settings.max_attempts} 次调用失败：{last_error}")
+        raise LLMUnavailable(
+            f"大模型连续 {settings.max_attempts} 次调用失败：{last_error}",
+            attempts=settings.max_attempts,
+        )
+
+    def close(self) -> None:
+        """释放内部持有的连接池（注入的 client 由调用方负责关闭）。"""
+
+        if self._owned_http is not None:
+            self._owned_http.close()
+            self._owned_http = None
+
+    def __enter__(self) -> LLMClient:
+        return self
+
+    def __exit__(self, *_exc_info: object) -> None:
+        self.close()
 
     # ------------------------------------------------------------------ 内部
     def _throttle(self) -> None:
@@ -105,6 +132,15 @@ class LLMClient:
             self._calls.popleft()
         self._calls.append(now)
 
+    def _http_client(self) -> httpx.Client:
+        """返回可复用的客户端；只有第一次调用时创建。"""
+
+        if self._http is not None:
+            return self._http
+        if self._owned_http is None:
+            self._owned_http = httpx.Client(timeout=self.settings.timeout_seconds)
+        return self._owned_http
+
     def _post(self, payload: dict[str, Any]) -> str:
         settings = self.settings
         url = f"{settings.api_base}/chat/completions"
@@ -112,7 +148,7 @@ class LLMClient:
             "Authorization": f"Bearer {settings.api_key}",
             "Content-Type": "application/json",
         }
-        client = self._http or httpx.Client(timeout=settings.timeout_seconds)
+        client = self._http_client()
         try:
             response = client.post(url, json=payload, headers=headers)
         except httpx.TimeoutException as exc:
