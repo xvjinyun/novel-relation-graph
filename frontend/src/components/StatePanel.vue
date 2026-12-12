@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 
 const props = defineProps({
-  status: { type: String, default: 'loading' }, // loading | error | empty | notfound
+  status: { type: String, default: 'loading' }, // loading | error | empty | notfound | pending
   title: { type: String, default: '' },
   message: { type: String, default: '' },
   retryText: { type: String, default: '重试' }
@@ -14,7 +14,8 @@ const DEFAULT_TITLES = {
   loading: '加载中…',
   error: '加载失败',
   empty: '暂无数据',
-  notfound: '资源不存在'
+  notfound: '资源不存在',
+  pending: '处理中…'
 }
 
 const resolvedTitle = computed(() => props.title || DEFAULT_TITLES[props.status] || '')

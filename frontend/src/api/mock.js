@@ -7,6 +7,7 @@ import chapter4 from '../mock/chapters/4.json'
 import chapter5 from '../mock/chapters/5.json'
 import chapter6 from '../mock/chapters/6.json'
 import graphData from '../mock/graph.json'
+import sentimentData from '../mock/sentiment.json'
 import worksData from '../mock/works.json'
 
 const CHARACTERS = [character1, character2]
@@ -51,4 +52,9 @@ export function mockGetChapter(workId, chapterNo) {
     return Promise.reject(notFound('CHAPTER_NOT_FOUND', `第 ${chapterNo} 章不存在`))
   }
   return delay(data)
+}
+
+export function mockGetSentiment(workId) {
+  const data = String(sentimentData.work_id) === String(workId) ? sentimentData : null
+  return delay(data || { work_id: Number(workId), total_chapters: 0, pending: true, points: [] })
 }

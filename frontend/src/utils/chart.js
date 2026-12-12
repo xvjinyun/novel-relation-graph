@@ -106,7 +106,10 @@ export function buildSentimentOption(points = []) {
         name: '情感得分',
         type: 'line',
         smooth: false,
-        symbolSize: 7,
+        // 与出场曲线一致：点要够大、折线本身也能点，演示时点击才能跳到对应章节
+        symbolSize: 10,
+        triggerLineEvent: true,
+        emphasis: { scale: 1.4 },
         data: scores,
         markLine: {
           silent: true,
@@ -117,8 +120,18 @@ export function buildSentimentOption(points = []) {
         },
         markArea: {
           silent: true,
-          itemStyle: { color: 'rgba(214, 69, 69, 0.04)' },
-          data: [[{ yAxis: 0 }, { yAxis: 1 }]]
+          // 正负区间给对称底色：只给 0~1 上色会让负区间看起来「没有数据」，
+          // 两块都淡色、颜色与折线正负一致，视觉上才平衡。
+          data: [
+            [
+              { yAxis: 0, itemStyle: { color: 'rgba(214, 69, 69, 0.06)' } },
+              { yAxis: 1 }
+            ],
+            [
+              { yAxis: -1, itemStyle: { color: 'rgba(47, 158, 107, 0.06)' } },
+              { yAxis: 0 }
+            ]
+          ]
         }
       }
     ]
