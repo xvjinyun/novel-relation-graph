@@ -76,6 +76,16 @@ def build_snippet(text: str, terms: list[str], radius: int = SNIPPET_RADIUS) -> 
     return ("……" if start > 0 else "") + snippet + ("……" if end < len(text) else "")
 
 
+def _chapter_no(value: object) -> int | None:
+    """ES 的 chapter_no 可能是字符串、缺失或脏值：只有正整数才可用于跳转。"""
+
+    try:
+        parsed = int(value)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return None
+    return parsed if parsed > 0 else None
+
+
 class DbKeywordRetriever:
     """数据库关键词检索（#14 的降级实现）。"""
 
@@ -148,10 +158,18 @@ class ElasticsearchRetriever:
         evidence: list[Evidence] = []
         for hit in hits:
             source = hit.get("_source", {})
+            chapter_no = _chapter_no(source.get("chapter_no"))
+            # 缺章节号的命中无法跳转到正文，返回给前端只会显示「第 0 章」并跳进 404，
+            # 因此宁可丢弃这一条
+            if chapter_no is None:
+                continue
             highlight = (hit.get("highlight", {}).get("content") or [source.get("content", "")])[0]
+            snippet = (highlight or "").strip()
+            if not snippet:
+                continue
             evidence.append(
                 Evidence(
-                    chapter_no=int(source.get("chapter_no", 0)),
+                    chapter_no=chapter_no,
                     chapter_title=source.get("title"),
                     snippet=highlight,
                     score=int(round(hit.get("_score") or 0)),

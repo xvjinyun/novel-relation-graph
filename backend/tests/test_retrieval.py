@@ -107,6 +107,35 @@ def test_es_retriever_parses_hits():
     assert "黛玉" in result.evidence[0].snippet
 
 
+def test_es_hits_without_chapter_no_are_skipped():
+    """缺章节号的命中不能让前端显示「第 0 章」并跳到 404，直接丢弃。"""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={
+                "hits": {
+                    "hits": [
+                        {"_score": 9.0, "_source": {"title": "无编号片段", "content": "黛玉"}},
+                        {
+                            "_score": 8.0,
+                            "_source": {"chapter_no": "3", "title": "第三回", "content": "黛玉入府"},
+                            "highlight": {"content": ["<em>黛玉</em>入府"]},
+                        },
+                    ]
+                }
+            },
+        )
+
+    retriever = ElasticsearchRetriever(
+        "http://es:9200", http_client=httpx.Client(transport=httpx.MockTransport(handler))
+    )
+    result = retriever.search(None, 1, "黛玉", 4)  # type: ignore[arg-type]
+
+    assert len(result.evidence) == 1
+    assert result.evidence[0].chapter_no == 3
+
+
 def test_es_failure_falls_back_to_db_and_marks_degraded(session):
     work_id = seed(session)
 
