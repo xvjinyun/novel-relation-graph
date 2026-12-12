@@ -15,7 +15,6 @@
 
 from __future__ import annotations
 
-import re
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -37,6 +36,7 @@ from app.api.schemas import (
     WorkSummary,
 )
 from app.models.entities import Chapter, Character, Relation, Sentiment, Work
+from app.textutil import count_mentions
 
 router = APIRouter(prefix="/api", tags=["contract-stub"])
 
@@ -147,16 +147,6 @@ def get_graph(
     return GraphResponse(work_id=work_id, nodes=nodes, edges=edges, truncated=truncated)
 
 
-def _count_mentions(text: str, names: list[str]) -> int:
-    """按「最长优先、非重叠」统计人名与别名出现次数，避免主名被别名重复计数。"""
-
-    ordered = sorted({name for name in names if name}, key=len, reverse=True)
-    if not text or not ordered:
-        return 0
-    pattern = re.compile("|".join(re.escape(name) for name in ordered))
-    return sum(1 for _ in pattern.finditer(text))
-
-
 @router.get("/works/{work_id}/characters/{character_id}", response_model=CharacterDetail)
 def get_character(
     work_id: int,
@@ -205,7 +195,7 @@ def get_character(
             count=count,
         )
         for chapter in chapters
-        for count in [_count_mentions(chapter.content or "", lookup_names)]
+        for count in [count_mentions(chapter.content or "", lookup_names)]
         if count > 0
     ]
 
@@ -234,6 +224,9 @@ def get_chapter(
     if chapter is None:
         raise _not_found("CHAPTER_NOT_FOUND", f"第 {chapter_no} 章不存在")
     sentiment = session.scalar(select(Sentiment).where(Sentiment.chapter_id == chapter.id))
+    total_chapters = session.scalar(
+        select(func.count()).select_from(Chapter).where(Chapter.work_id == work_id)
+    )
     return ChapterDetail(
         work_id=work_id,
         chapter_no=chapter.chapter_no,
@@ -244,6 +237,7 @@ def get_chapter(
             if sentiment is not None
             else None
         ),
+        total_chapters=int(total_chapters or 0),
     )
 
 

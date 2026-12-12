@@ -1,9 +1,10 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
+import AiTextCard from '../components/AiTextCard.vue'
 import BaseChart from '../components/BaseChart.vue'
 import StatePanel from '../components/StatePanel.vue'
-import { fetchCharacter } from '../api'
+import { fetchCharacter, requestCharacterBio } from '../api'
 import { buildAppearanceOption } from '../utils/chart'
 
 const route = useRoute()
@@ -16,6 +17,12 @@ const characterId = computed(() => route.params.characterId)
 const character = ref(null)
 const status = ref('loading')
 const errorMessage = ref('')
+
+const bioText = ref('')
+const bioCached = ref(false)
+const bioModel = ref('')
+const bioError = ref('')
+const bioLoading = ref(false)
 
 const chartOption = computed(() => {
   const data = character.value
@@ -40,6 +47,21 @@ async function load() {
       errorMessage.value = error.message
       status.value = 'error'
     }
+  }
+}
+
+async function generateBio(refresh = false) {
+  bioLoading.value = true
+  bioError.value = ''
+  try {
+    const data = await requestCharacterBio(workId.value, String(characterId.value), { refresh })
+    bioText.value = data.bio || ''
+    bioCached.value = Boolean(data.cached)
+    bioModel.value = data.model || ''
+  } catch (error) {
+    bioError.value = error.message
+  } finally {
+    bioLoading.value = false
   }
 }
 
@@ -124,6 +146,19 @@ watch(() => [route.params.workId, route.params.characterId], load, { immediate: 
           </li>
         </ul>
       </div>
+
+      <AiTextCard
+        heading="人物小传"
+        hint="以人物出场章节与关系数据为上下文，由大模型生成一段简介。"
+        :text="bioText"
+        :cached="bioCached"
+        :model="bioModel"
+        :loading="bioLoading"
+        :error="bioError"
+        generate-text="生成小传"
+        @generate="generateBio(false)"
+        @refresh="generateBio(true)"
+      />
     </template>
   </div>
 </template>

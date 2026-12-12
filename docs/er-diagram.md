@@ -68,6 +68,13 @@ erDiagram
         datetime started_at
         datetime finished_at
     }
+    AI_CACHE {
+        string key PK
+        string kind
+        json payload
+        string model
+        datetime created_at
+    }
 ```
 
 ## 实体说明
@@ -82,3 +89,4 @@ erDiagram
 | QaRecord | 问答记录与溯源引用 | evidence_ref 记录章节定位 |
 | CrawlRecord | 已采集 URL 的指纹与时间，用于增量去重 | url_fingerprint 唯一（规范化 URL 的 SHA-256） |
 | CrawlRun | 每次采集任务的新增 / 更新 / 跳过 / 失败统计 | 一次任务一条，stats 为 JSON |
+| AiCache | 大模型结果缓存（章节摘要 / 人物小传 / 问答共用） | key 为主键，键内含 `PROMPT_VERSION`，提示词变更即自然失效 |

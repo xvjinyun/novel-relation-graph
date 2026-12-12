@@ -12,7 +12,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import Engine
 from sqlalchemy.orm import sessionmaker
 
+from app.ai.client import LLMClient
+from app.ai.service import AiService
 from app.api.readonly import router as readonly_router
+from app.api.routes_ai import router as ai_router
 from app.api.settings import AppSettings
 from app.db import init_db, make_engine, make_session_factory
 
@@ -22,6 +25,7 @@ def create_app(
     *,
     engine: Engine | None = None,
     session_factory: sessionmaker | None = None,
+    llm_client: LLMClient | None = None,
 ) -> FastAPI:
     """构建应用实例。传入 engine / session_factory 便于测试注入内存库。"""
 
@@ -31,13 +35,25 @@ def create_app(
         init_db(engine)
         session_factory = make_session_factory(engine)
 
+    llm = llm_client or LLMClient(settings.llm)
+
+    async def lifespan(app: FastAPI):
+        yield
+        # 进程退出时释放大模型客户端内部持有的连接池
+        close = getattr(llm, "close", None)
+        if callable(close):
+            close()
+
     app = FastAPI(
         title="小说人物关系图谱生成器 · API",
         version="0.2.0",
         description="展示层与 AI 层接口。只读接口为契约桩，待 #13 / #14 落地后按同一契约替换。",
+        lifespan=lifespan,
     )
     app.state.settings = settings
     app.state.session_factory = session_factory
+    app.state.llm_client = llm
+    app.state.ai_service = AiService(llm)
 
     app.add_middleware(
         CORSMiddleware,
@@ -47,6 +63,7 @@ def create_app(
         allow_headers=["*"],
     )
     app.include_router(readonly_router)
+    app.include_router(ai_router)
     return app
 
 

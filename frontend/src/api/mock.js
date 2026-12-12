@@ -1,3 +1,5 @@
+import aiBio from '../mock/ai-bio.json'
+import aiSummary from '../mock/ai-summary.json'
 import character1 from '../mock/character-1.json'
 import character2 from '../mock/character-2.json'
 import chapter1 from '../mock/chapters/1.json'
@@ -51,10 +53,19 @@ export function mockGetChapter(workId, chapterNo) {
   if (!data) {
     return Promise.reject(notFound('CHAPTER_NOT_FOUND', `第 ${chapterNo} 章不存在`))
   }
-  return delay(data)
+  // 与后端一致：带上全书章节总数，前端据此刻判断「下一章」是否可点
+  return delay({ ...data, total_chapters: CHAPTERS.length })
 }
 
 export function mockGetSentiment(workId) {
   const data = String(sentimentData.work_id) === String(workId) ? sentimentData : null
   return delay(data || { work_id: Number(workId), total_chapters: 0, pending: true, points: [] })
+}
+
+export function mockSummarizeChapter(workId, chapterNo) {
+  return delay({ ...aiSummary, work_id: Number(workId), chapter_no: Number(chapterNo) })
+}
+
+export function mockGetCharacterBio(workId, characterId) {
+  return delay({ ...aiBio, work_id: Number(workId), character_id: Number(characterId) })
 }

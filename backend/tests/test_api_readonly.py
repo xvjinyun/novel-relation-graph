@@ -158,6 +158,8 @@ def test_chapter_detail_returns_content_and_sentiment(api):
     assert payload["chapter_no"] == 2
     assert "宝钗劝宝玉读书" in payload["content"]
     assert payload["sentiment"]["score"] == pytest.approx(-0.3)
+    # 末章判断依赖总章节数，缺了这个字段前端就只能盲跳
+    assert payload["total_chapters"] == 3
 
     missing = client.get(f"/api/works/{ids['work_id']}/chapters/99")
     assert missing.status_code == 404
