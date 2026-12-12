@@ -73,6 +73,15 @@ describe('智能问答页', () => {
     expect(wrapper.find('[data-test="qa-evidence"]').text()).toContain('已被答案引用 [E1]')
   })
 
+  it('答案命中缓存时标注「缓存命中」，便于说明没有重复计费', async () => {
+    askQuestion.mockResolvedValue({ ...QA_RESULT, cached: true })
+    const { wrapper } = await mountView()
+
+    await ask(wrapper)
+
+    expect(wrapper.find('[data-test="qa-cached"]').exists()).toBe(true)
+  })
+
   it('点击证据跳到对应章节正文', async () => {
     askQuestion.mockResolvedValue(QA_RESULT)
     const { wrapper, router } = await mountView()

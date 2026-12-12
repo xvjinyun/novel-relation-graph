@@ -84,6 +84,40 @@ def test_model_says_insufficient_is_normalized(session, work_id):
     assert result.answer.startswith("原文中未找到与问题相关的证据")
 
 
+def test_not_found_wording_inside_a_real_answer_keeps_citations(session, work_id):
+    """「未找到」只是句中的普通词，不能整段作废——判据是可解析的证据编号。"""
+
+    text = "书中未找到黛玉母亲的详细描写，但可知其早年为黛玉延师[E1]。"
+    service, _ = make_service(text)
+    result = service.answer(session, work_id, "宝玉初见黛玉")
+
+    assert result.found is True
+    assert result.citations == [1]
+    assert result.answer == text
+
+
+def test_answer_without_any_citation_is_treated_as_unsupported(session, work_id):
+    service, _ = make_service("宝玉与黛玉初见在第三回。")  # 结论对，但没有标 [E1]
+    result = service.answer(session, work_id, "宝玉初见黛玉")
+
+    assert result.found is False
+    assert result.citations == []
+    assert result.answer.startswith("原文中未找到与问题相关的证据")
+
+
+def test_repeat_question_hits_cache_without_second_model_call(session, work_id):
+    service, client = make_service("宝玉与黛玉初见在第三回[E1]。")
+
+    first = service.answer(session, work_id, "宝玉初见黛玉")
+    second = service.answer(session, work_id, "宝玉初见黛玉")
+
+    assert first.cached is False
+    assert second.cached is True
+    assert client.calls == 1
+    assert second.answer == first.answer
+    assert second.citations == [1]
+
+
 def test_empty_question_rejected(session, work_id):
     service, client = make_service("x")
     with pytest.raises(InvalidQuestion):

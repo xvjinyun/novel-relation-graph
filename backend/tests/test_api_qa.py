@@ -91,6 +91,20 @@ def test_qa_without_evidence_returns_explicit_refusal_without_calling_model():
     assert fake.calls == 0
 
 
+def test_qa_second_identical_question_is_served_from_cache():
+    fake = FakeClient()
+    client = make_client(fake)
+    payload = {"question": "宝玉初见黛玉在第几回？"}
+
+    first = client.post(f"/api/works/{client.work_id}/qa", json=payload).json()
+    second = client.post(f"/api/works/{client.work_id}/qa", json=payload).json()
+
+    assert first["cached"] is False
+    assert second["cached"] is True
+    assert second["answer"] == first["answer"]
+    assert fake.calls == 1, "缓存命中时不应再次调用模型"
+
+
 def test_qa_rejects_empty_question():
     client = make_client(FakeClient())
     response = client.post(f"/api/works/{client.work_id}/qa", json={"question": "   "})

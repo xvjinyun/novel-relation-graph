@@ -33,6 +33,7 @@ class QaResponse(BaseModel):
     found: bool
     source: str = "db"
     degraded: bool = False
+    cached: bool = False
     citations: list[int] = Field(default_factory=list)
     evidence: list[QaEvidence] = Field(default_factory=list)
     model: str | None = None
@@ -71,6 +72,7 @@ def ask(
         found=result.found,
         source=result.source,
         degraded=result.degraded,
+        cached=result.cached,
         citations=result.citations,
         evidence=[
             QaEvidence(

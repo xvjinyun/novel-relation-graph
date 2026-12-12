@@ -117,6 +117,9 @@ function useExample() {
           <h3 class="panel-title">答案</h3>
           <el-tag v-if="result.found" size="small" type="success">已找到依据</el-tag>
           <el-tag v-else size="small" type="info">未找到依据</el-tag>
+          <el-tag v-if="result.cached" size="small" type="warning" data-test="qa-cached">
+            缓存命中
+          </el-tag>
           <el-tag v-if="result.model" size="small" type="info">{{ result.model }}</el-tag>
         </div>
         <p v-for="(item, index) in answerParagraphs" :key="index" class="answer-text">
