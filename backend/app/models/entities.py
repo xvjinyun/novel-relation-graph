@@ -26,7 +26,9 @@ class Work(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     title: Mapped[str] = mapped_column(String(255))
     author: Mapped[str | None] = mapped_column(String(255), default=None)
-    source_url: Mapped[str | None] = mapped_column(String(1024), unique=True, default=None)
+    # 512 chars keeps the unique index within MySQL 8's 3072-byte InnoDB key
+    # limit when the table uses utf8mb4 (512 * 4 = 2048 bytes).
+    source_url: Mapped[str | None] = mapped_column(String(512), unique=True, default=None)
     license_note: Mapped[str | None] = mapped_column(String(512), default=None)
 
     chapters: Mapped[list[Chapter]] = relationship(

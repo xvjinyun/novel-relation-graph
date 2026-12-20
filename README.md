@@ -43,6 +43,8 @@ cd backend
 python -m venv .venv && source .venv/bin/activate   # Windows 用 .venv\Scripts\activate
 pip install -r requirements.txt
 cp ../.env.example ../.env
+alembic upgrade head                                # 建表；降级回滚用 alembic downgrade base
+python scripts/seed_acceptance.py                   # 可选：写入 #11 验收种子（1 作品 / 3 章 / 5 人物）
 uvicorn app.main:app --reload                        # http://localhost:8000/docs
 
 # 前端（新开终端）
