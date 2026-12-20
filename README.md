@@ -53,6 +53,24 @@ npm ci
 npm run dev                                          # http://localhost:5173
 ```
 
+### 可选：启用 Elasticsearch 全文检索（#14）
+
+仓库提供带官方 `analysis-smartcn` 中文分析器的独立开发用 ES 服务（关闭了安全认证，勿直接用于公网）：
+
+```bash
+docker compose -f docker-compose.es.yml up -d --build
+curl http://localhost:9200/_cat/plugins?v              # 应看到 analysis-smartcn
+
+cd backend
+# 配置 ES_HOST=localhost、ES_PORT=9200、ES_INDEX=novel_chapters（或传入 --es-url/--index）
+python scripts/reindex_search.py                       # 为已有章节补建索引
+```
+
+配置 `ES_HOST` 后，`POST /api/search` 使用 ES 相关性分页检索并返回 `<em>` 高亮；
+ES 不可用时自动回退数据库 `LIKE` 并返回 `degraded=true`。未配置 `ES_HOST` 时直接走数据库检索。
+采集器新增章节或 `--force` 更新章节后自动同步索引；重建历史数据使用上面的 `reindex_search.py`。
+接口字段、分页与降级语义见 `docs/api-contract.md` 第 9 节。
+
 ### 采集一部作品
 
 命令行方式（采集层 #1—#4 已实现）：
