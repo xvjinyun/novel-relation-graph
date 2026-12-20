@@ -20,6 +20,7 @@ from app.ai.service import AiService
 from app.api.readonly import router as readonly_router
 from app.api.retrieval import DbKeywordRetriever, ElasticsearchRetriever, SearchService
 from app.api.routes_ai import router as ai_router
+from app.api.routes_chapters import router as chapters_router
 from app.api.routes_qa import router as qa_router
 from app.api.routes_works import router as works_router
 from app.api.settings import AppSettings
@@ -76,8 +77,8 @@ def create_app(
         title="小说人物关系图谱生成器 · API",
         version="0.2.0",
         description=(
-            "作品创建与查询接口已由 #12 正式实现；章节、图谱、人物、情感只读接口仍为契约桩，"
-            "将随后按同一契约替换。"
+            "作品与章节接口已由 #12 正式实现；图谱、人物、情感只读接口仍为契约桩，"
+            "待 #13 / #14 落地后按同一契约替换。"
         ),
         lifespan=lifespan,
     )
@@ -106,6 +107,7 @@ def create_app(
     )
     app.add_exception_handler(RequestValidationError, _validation_error_handler)
     app.include_router(works_router)
+    app.include_router(chapters_router)
     app.include_router(readonly_router)
     app.include_router(ai_router)
     app.include_router(qa_router)

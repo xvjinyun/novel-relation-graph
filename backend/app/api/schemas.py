@@ -70,6 +70,20 @@ class WorkDetail(WorkSummary):
     license_note: str | None = None
 
 
+class ChapterListItem(BaseModel):
+    id: int
+    chapter_no: int
+    title: str | None = None
+    content_length: int = 0
+
+
+class ChapterListResponse(BaseModel):
+    items: list[ChapterListItem] = Field(default_factory=list)
+    total: int = 0
+    limit: int = 50
+    offset: int = 0
+
+
 class GraphNode(BaseModel):
     id: int
     name: str

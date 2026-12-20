@@ -1,13 +1,13 @@
-"""尚未正式替换的只读接口契约桩。
+"""尚未正式替换的只读接口契约桩（图谱 / 人物 / 情感）。
 
-> 作品列表已由 #12 的 `routes_works.py` 正式实现并从本模块移除；其余最小实现将按
-> `docs/api-contract.md` 的同一契约逐步替换，前端无需改动。字段一经约定不得随意更名。
+> 作品与章节接口已由 #12 的 `routes_works.py` 正式实现并从本模块移除。
+> 剩余最小实现将在 #13（图谱数据查询与缓存接口）正式落地后按
+> `docs/api-contract.md` 的同一契约替换，前端无需改动。字段一经约定不得随意更名。
 
 接口清单：
 - GET /api/health                          健康检查
 - GET /api/works/{work_id}/graph           人物关系图谱（节点 + 边）
 - GET /api/works/{work_id}/characters/{id} 人物详情（关系 + 出场分布）
-- GET /api/works/{work_id}/chapters/{no}   章节正文与情感值
 - GET /api/works/{work_id}/sentiment       情感曲线数据
 """
 
@@ -16,14 +16,12 @@ from __future__ import annotations
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_session
 from app.api.schemas import (
     AppearanceItem,
-    ChapterDetail,
-    ChapterSentiment,
     CharacterDetail,
     GraphEdge,
     GraphNode,
@@ -119,9 +117,10 @@ def get_character(
     if character is None or character.work_id != work_id:
         raise _not_found("CHARACTER_NOT_FOUND", f"人物 {character_id} 不存在")
 
-    names = {row.id: row.name for row in session.scalars(
-        select(Character).where(Character.work_id == work_id)
-    )}
+    names = {
+        row.id: row.name
+        for row in session.scalars(select(Character).where(Character.work_id == work_id))
+    }
 
     relations: list[RelationItem] = []
     for row in session.scalars(
@@ -172,36 +171,6 @@ def get_character(
     )
 
 
-@router.get("/works/{work_id}/chapters/{chapter_no}", response_model=ChapterDetail)
-def get_chapter(
-    work_id: int,
-    chapter_no: int,
-    session: SessionDep,
-) -> ChapterDetail:
-    _require_work(session, work_id)
-    chapter = session.scalar(
-        select(Chapter).where(Chapter.work_id == work_id, Chapter.chapter_no == chapter_no)
-    )
-    if chapter is None:
-        raise _not_found("CHAPTER_NOT_FOUND", f"第 {chapter_no} 章不存在")
-    sentiment = session.scalar(select(Sentiment).where(Sentiment.chapter_id == chapter.id))
-    total_chapters = session.scalar(
-        select(func.count()).select_from(Chapter).where(Chapter.work_id == work_id)
-    )
-    return ChapterDetail(
-        work_id=work_id,
-        chapter_no=chapter.chapter_no,
-        title=chapter.title,
-        content=chapter.content or "",
-        sentiment=(
-            ChapterSentiment(score=sentiment.score, status=sentiment.status)
-            if sentiment is not None
-            else None
-        ),
-        total_chapters=int(total_chapters or 0),
-    )
-
-
 @router.get("/works/{work_id}/sentiment", response_model=SentimentResponse)
 def get_sentiment(
     work_id: int,
@@ -216,9 +185,9 @@ def get_sentiment(
     scores = {
         row.chapter_id: row
         for row in session.scalars(
-            select(Sentiment).join(Chapter, Sentiment.chapter_id == Chapter.id).where(
-                Chapter.work_id == work_id
-            )
+            select(Sentiment)
+            .join(Chapter, Sentiment.chapter_id == Chapter.id)
+            .where(Chapter.work_id == work_id)
         )
     }
     points: list[SentimentPoint] = []
