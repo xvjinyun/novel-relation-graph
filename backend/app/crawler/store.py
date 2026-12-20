@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from datetime import UTC, datetime
 from typing import Protocol
 
@@ -10,6 +11,7 @@ from app.crawler.adapters import ChapterRef, WorkRef
 from app.crawler.dedupe import url_fingerprint
 from app.crawler.extract import ExtractedContent
 from app.models.entities import Chapter, CrawlRecord, CrawlRun, Work
+from app.search_index import ChapterIndexer
 
 ADDED = "added"
 UPDATED = "updated"
@@ -29,8 +31,26 @@ class ChapterStore(Protocol):
 class SqlChapterStore:
     """基于 SQLAlchemy 的落库实现，返回 added / updated / skipped。"""
 
-    def __init__(self, session: Session) -> None:
+    def __init__(
+        self,
+        session: Session,
+        *,
+        indexer: ChapterIndexer | None = None,
+        logger: logging.Logger | None = None,
+    ) -> None:
         self._session = session
+        self._indexer = indexer
+        self._logger = logger or logging.getLogger(__name__)
+
+    def _sync_index(self, chapter: Chapter) -> None:
+        """Best-effort write-through; a search outage must not fail the crawl."""
+
+        if self._indexer is None:
+            return
+        try:
+            self._indexer.index_chapter(chapter)
+        except Exception as exc:  # noqa: BLE001 - index outage must not roll back DB writes
+            self._logger.warning("章节 %s 同步 Elasticsearch 失败：%s", chapter.id, exc)
 
     def save_work(self, ref: WorkRef) -> int:
         existing = None
@@ -48,26 +68,25 @@ class SqlChapterStore:
         self, work_id: int, ref: ChapterRef, content: ExtractedContent, *, force: bool = False
     ) -> str:
         existing = self._session.scalar(
-            select(Chapter).where(
-                Chapter.work_id == work_id, Chapter.chapter_no == ref.chapter_no
-            )
+            select(Chapter).where(Chapter.work_id == work_id, Chapter.chapter_no == ref.chapter_no)
         )
         if existing is None:
-            self._session.add(
-                Chapter(
-                    work_id=work_id,
-                    chapter_no=ref.chapter_no,
-                    title=content.title or ref.title,
-                    content=content.text,
-                )
+            chapter = Chapter(
+                work_id=work_id,
+                chapter_no=ref.chapter_no,
+                title=content.title or ref.title,
+                content=content.text,
             )
+            self._session.add(chapter)
             self._session.flush()
+            self._sync_index(chapter)
             return ADDED
         if not force:
             return SKIPPED
         existing.title = content.title or ref.title
         existing.content = content.text
         self._session.flush()
+        self._sync_index(existing)
         return UPDATED
 
 
