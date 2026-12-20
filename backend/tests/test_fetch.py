@@ -1,11 +1,11 @@
 from __future__ import annotations
 
 import pytest
+from fakes import FakeTransport
 
 from app.crawler.fetch import Fetcher
 from app.crawler.settings import CrawlerSettings
 from app.crawler.transport import FetchError, Response, RobotsDenied
-from fakes import FakeTransport
 
 ROBOTS = "User-agent: *\nDisallow: /secret/\n"
 PAGE = "http://example.com/book/1"

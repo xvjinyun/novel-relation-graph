@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 
 import pytest
+from fakes import example_site_config, make_fetcher, site_config_dict, site_transport
 
 from app.crawler.adapters import (
     ADAPTER_FACTORIES,
@@ -16,7 +17,6 @@ from app.crawler.adapters import (
 )
 from app.crawler.extract import ExtractedContent
 from app.crawler.fetch import Fetcher
-from fakes import example_site_config, make_fetcher, site_config_dict, site_transport
 
 
 def test_list_works_resolves_relative_urls_and_skips_items_without_link():
