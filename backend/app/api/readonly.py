@@ -1,12 +1,10 @@
-"""只读接口契约桩（#16 / #17 / #20 的数据来源）。
+"""尚未正式替换的只读接口契约桩。
 
-> 本模块是为「前端可先行开发」而提供的**最小实现**，#13（图谱数据查询与缓存接口）
-> 与 #14（Elasticsearch 全文检索）落地后，应按 `docs/api-contract.md` 的同一契约替换，
-> 前端无需改动。字段一经约定不得随意更名。
+> 作品列表已由 #12 的 `routes_works.py` 正式实现并从本模块移除；其余最小实现将按
+> `docs/api-contract.md` 的同一契约逐步替换，前端无需改动。字段一经约定不得随意更名。
 
 接口清单：
 - GET /api/health                          健康检查
-- GET /api/works                           作品列表（含统计量）
 - GET /api/works/{work_id}/graph           人物关系图谱（节点 + 边）
 - GET /api/works/{work_id}/characters/{id} 人物详情（关系 + 出场分布）
 - GET /api/works/{work_id}/chapters/{no}   章节正文与情感值
@@ -33,7 +31,6 @@ from app.api.schemas import (
     RelationItem,
     SentimentPoint,
     SentimentResponse,
-    WorkSummary,
 )
 from app.models.entities import Chapter, Character, Relation, Sentiment, Work
 from app.textutil import count_mentions
@@ -54,45 +51,9 @@ def _require_work(session: Session, work_id: int) -> Work:
     return work
 
 
-def _count_by_work(session: Session, model) -> dict[int, int]:
-    rows = session.execute(select(model.work_id, func.count()).group_by(model.work_id)).all()
-    return {work_id: count for work_id, count in rows}
-
-
 @router.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok"}
-
-
-@router.get("/works", response_model=list[WorkSummary])
-def list_works(session: SessionDep) -> list[WorkSummary]:
-    works = list(session.scalars(select(Work).order_by(Work.id)))
-    chapter_counts = _count_by_work(session, Chapter)
-    character_counts = _count_by_work(session, Character)
-    relation_counts = _count_by_work(session, Relation)
-    sentiment_rows = session.execute(
-        select(Chapter.work_id, func.count())
-        .join(Sentiment, Sentiment.chapter_id == Chapter.id)
-        .group_by(Chapter.work_id)
-    ).all()
-    sentiment_counts = {work_id: count for work_id, count in sentiment_rows}
-
-    summaries: list[WorkSummary] = []
-    for work in works:
-        chapter_count = chapter_counts.get(work.id, 0)
-        summaries.append(
-            WorkSummary(
-                id=work.id,
-                title=work.title,
-                author=work.author,
-                chapter_count=chapter_count,
-                character_count=character_counts.get(work.id, 0),
-                relation_count=relation_counts.get(work.id, 0),
-                sentiment_ready=chapter_count > 0
-                and sentiment_counts.get(work.id, 0) >= chapter_count,
-            )
-        )
-    return summaries
 
 
 @router.get("/works/{work_id}/graph", response_model=GraphResponse)

@@ -1,14 +1,14 @@
 # 前后端接口契约（展示层与 AI 层）
 
-> 版本：v1.0（2026-12）
+> 版本：v1.1（2026-12，#12 增补作品创建、详情与章节列表契约）
 > 维护人：张顺凯（展示与 AI 层，Issue #16—#20）
 > 相关方：#13（杨凯杰，图谱数据查询与缓存接口）、#14（杨凯杰，Elasticsearch 全文检索）
 
 本文件是 `frontend/` 与 `backend/` 之间的**唯一约定**。字段名一经约定不得随意更名；
 如需变更，必须同时修改本文件、前端 `src/api/` 与后端实现的响应模型，并在 PR 描述中注明。
 
-当前 `backend/app/api/readonly.py` 是**契约桩**：字段与本文一致，实现为最小查询，
-待 #13 / #14 落地后按同一契约替换，前端无需改动。
+作品与章节接口已由 `backend/app/api/routes_works.py` 正式实现；图谱、人物详情与情感曲线
+暂由 `backend/app/api/readonly.py` 提供最小只读实现，待 #13 落地后按同一契约替换，前端无需改动。
 
 ## 0. 通用约定
 
@@ -25,13 +25,20 @@
 |---|---|---|
 | 400 | `INVALID_ARGUMENT` | 参数缺失 / 超长 / 格式非法 |
 | 404 | `WORK_NOT_FOUND`、`CHARACTER_NOT_FOUND`、`CHAPTER_NOT_FOUND` | 资源不存在 |
+| 409 | `WORK_ALREADY_EXISTS` | 创建作品时 `source_url` 已存在 |
 | 503 | `LLM_NOT_CONFIGURED`、`LLM_UNAVAILABLE` | 大模型未配置或不可用 |
 
 前端 `src/api/client.js` 会把上述结构归一化为 `ApiError{ message, status, code }`。
+请求体、路径或查询参数未通过模型校验时，服务端统一返回 **400**（不再是 FastAPI 默认的
+422），错误体仍为上述 `{ "detail": { "code": "INVALID_ARGUMENT", "message": "..." } }`，
+`message` 会指明出错的字段。
 
 ## 1. 作品列表
 
-`GET /api/works`
+`GET /api/works?offset=0&limit=20`
+
+`offset` 默认 0；`limit` 可选、范围 1–200，**缺省返回全部**，因此前端无参调用行为不变。
+响应体始终是作品数组（不是 `{items,total}`）；分页时总条数通过响应头 `X-Total-Count` 返回。
 
 ```json
 [
@@ -46,6 +53,70 @@
   }
 ]
 ```
+
+### 1.1 创建作品并提交采集任务
+
+`POST /api/works`
+
+请求体：
+
+```json
+{ "title": "红楼梦", "source_url": "https://example.org/public-domain/hongloumeng", "author": "曹雪芹" }
+```
+
+`title`、`source_url` 必填，`author` 可选；首尾空白会被去除。`title` 去除空白后不能为空且不超过
+255 字符；`source_url` 去除空白后必须是带主机名的 `http/https` URL，且不超过 512 字符。
+
+成功返回 **202 Accepted**：
+
+```json
+{ "task_id": "7f3c2a1e-5c0d-4b97-9d3c-0fcfa65cd7bc", "work_id": 7, "status": "queued" }
+```
+
+- 作品记录在入队前创建，因此随后 `GET /api/works` 能立即看到该作品。
+- `task_id` 对应 `app.state.task_queue` 中真实入队的采集任务，状态初始为 `queued`。
+- `title` 为空、`source_url` 非法或其它参数校验失败返回 400 `INVALID_ARGUMENT`。
+- 相同 `source_url` 已存在时返回 409 `WORK_ALREADY_EXISTS`，不会产生第二个作品或任务。
+- 当前队列为单进程内存实现，满足接口受理与入队语义；进程重启会丢失尚未消费的任务，
+  后续接入持久化队列/消费者时保持本接口字段不变。
+
+### 1.2 作品详情
+
+`GET /api/works/{work_id}`
+
+```json
+{
+  "id": 1,
+  "title": "红楼梦（演示节选）",
+  "author": "曹雪芹",
+  "chapter_count": 6,
+  "character_count": 8,
+  "relation_count": 11,
+  "sentiment_ready": true,
+  "source_url": "https://example.org/public-domain/hongloumeng-demo",
+  "license_note": "公有领域文本，仅用于课程演示"
+}
+```
+
+`source_url`、`license_note`、`author` 可为 `null`；作品不存在返回 404 `WORK_NOT_FOUND`。
+
+### 1.3 章节列表
+
+`GET /api/works/{work_id}/chapters?offset=0&limit=50`
+
+`limit` 默认 50、范围 1–200；`offset` 默认 0。章节按 `chapter_no` 升序返回摘要，不携带大段正文。
+
+```json
+{
+  "items": [{ "id": 10, "chapter_no": 1, "title": "第一回 甄士隐梦幻识通灵", "content_length": 68 }],
+  "total": 6,
+  "limit": 50,
+  "offset": 0
+}
+```
+
+- `content_length` 为正文 Unicode 字符数（空正文为 0）；完整正文用章节详情接口获取。
+- 作品不存在返回 404 `WORK_NOT_FOUND`；非法分页参数返回 400 `INVALID_ARGUMENT`。
 
 ## 2. 人物关系图谱（#16）
 

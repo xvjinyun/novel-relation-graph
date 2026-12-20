@@ -67,7 +67,7 @@ python -m app.crawler.cli --site example-public-domain --work-url <作品详情�
 采集器固定走「robots.txt 校验 → 域名限速（默认 1 秒）→ 抓取 → 清洗 → 章节切分 → 入库」链路，
 URL 指纹命中即跳过，`--force` 才会重采并覆盖已入库章节；每次任务的统计写入 `crawl_run` 表。
 
-REST 接口方式（采集接口由 #12 提供）：
+REST 接口方式（采集接口由 #12 提供，`POST /api/works` 返回 `task_id` 并提交队列）：
 
 ```bash
 curl -X POST http://localhost:8000/api/works \

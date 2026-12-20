@@ -7,8 +7,10 @@
 
 from __future__ import annotations
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from sqlalchemy import Engine
 from sqlalchemy.orm import sessionmaker
 
@@ -19,8 +21,29 @@ from app.api.readonly import router as readonly_router
 from app.api.retrieval import DbKeywordRetriever, ElasticsearchRetriever, SearchService
 from app.api.routes_ai import router as ai_router
 from app.api.routes_qa import router as qa_router
+from app.api.routes_works import router as works_router
 from app.api.settings import AppSettings
 from app.db import init_db, make_engine, make_session_factory
+from app.task_queue import CrawlTaskQueue
+
+
+async def _validation_error_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
+    """把 FastAPI 默认 422 统一成契约规定的 400 结构化错误。"""
+
+    errors = exc.errors()
+    first = errors[0] if errors else {}
+    if first.get("type") == "json_invalid":
+        message = "请求体不是合法的 JSON"
+    else:
+        location = ".".join(
+            str(part) for part in first.get("loc", ()) if part not in {"body", "query", "path"}
+        )
+        reason = str(first.get("msg", "参数不合法")).removeprefix("Value error, ")
+        message = f"{location}：{reason}" if location else reason
+    return JSONResponse(
+        status_code=400,
+        content={"detail": {"code": "INVALID_ARGUMENT", "message": message}},
+    )
 
 
 def create_app(
@@ -30,6 +53,7 @@ def create_app(
     session_factory: sessionmaker | None = None,
     llm_client: LLMClient | None = None,
     search_service: SearchService | None = None,
+    task_queue: CrawlTaskQueue | None = None,
 ) -> FastAPI:
     """构建应用实例。传入 engine / session_factory 便于测试注入内存库。"""
 
@@ -51,11 +75,15 @@ def create_app(
     app = FastAPI(
         title="小说人物关系图谱生成器 · API",
         version="0.2.0",
-        description="展示层与 AI 层接口。只读接口为契约桩，待 #13 / #14 落地后按同一契约替换。",
+        description=(
+            "作品创建与查询接口已由 #12 正式实现；章节、图谱、人物、情感只读接口仍为契约桩，"
+            "将随后按同一契约替换。"
+        ),
         lifespan=lifespan,
     )
     app.state.settings = settings
     app.state.session_factory = session_factory
+    app.state.task_queue = task_queue or CrawlTaskQueue()
     if search_service is None:
         if settings.es_url:
             search_service = SearchService(
@@ -74,7 +102,10 @@ def create_app(
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
+        expose_headers=["X-Total-Count"],
     )
+    app.add_exception_handler(RequestValidationError, _validation_error_handler)
+    app.include_router(works_router)
     app.include_router(readonly_router)
     app.include_router(ai_router)
     app.include_router(qa_router)
