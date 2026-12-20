@@ -1,0 +1,10 @@
+Alembic migrations for the backend.
+
+Run from ``backend/`` with the project virtual environment active:
+
+    alembic upgrade head
+    alembic downgrade base
+
+By default the URL in ``alembic.ini`` points at a local SQLite development
+database. Set ``DATABASE_URL`` in the environment to target MySQL or another
+database; credentials are never stored in the repository.
