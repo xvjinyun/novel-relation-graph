@@ -2,12 +2,12 @@ from __future__ import annotations
 
 import json
 
+from fakes import fixture, site_config_dict, site_transport
 from sqlalchemy import func, select
 
 from app.crawler.cli import EXIT_OK, EXIT_UNREACHABLE, build_parser, run
 from app.db import make_engine, make_session_factory
 from app.models.entities import Chapter, CrawlRun, Work
-from fakes import fixture, site_config_dict, site_transport
 
 CHAPTER_4 = "https://example.org/book/1/chapter/4.html"
 

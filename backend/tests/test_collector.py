@@ -1,11 +1,11 @@
 from __future__ import annotations
 
 import pytest
+from fakes import MemoryStore, example_site_config, make_fetcher, site_transport
 
 from app.crawler.adapters import ChapterRef, create_adapter
 from app.crawler.collector import Collector, SiteUnreachable
 from app.crawler.transport import FetchError
-from fakes import MemoryStore, example_site_config, make_fetcher, site_transport
 
 CATALOG = "https://example.org/books"
 CHAPTER_2 = "https://example.org/book/1/chapter/2.html"
