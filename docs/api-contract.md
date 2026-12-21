@@ -1,6 +1,6 @@
 # 前后端接口契约（展示层与 AI 层）
 
-> 版本：v1.2（2026-12，#13 图谱/人物接口正式化并补充按作品缓存语义）
+> 版本：v1.3（2026-12，#14 增补全文检索接口、索引同步与降级语义）
 > 维护人：张顺凯（展示与 AI 层，Issue #16—#20）
 > 相关方：#13（杨凯杰，图谱数据查询与缓存接口）、#14（杨凯杰，Elasticsearch 全文检索）
 
@@ -297,3 +297,59 @@
 - `cached=true` 表示命中 `ai_cache`（键含问题摘要、`top_k` 与 `PROMPT_VERSION`），
   同一问题重复提问不会二次计费；命中时仍重新检索，保证引用编号与当前证据一致。
 - 大模型不可用返回 503 `LLM_UNAVAILABLE`，前端仅问答区域降级。
+
+## 9. 全文检索（#14）
+
+`POST /api/search`
+
+请求体（`query` 为规范字段；同时接受 `keyword` 作为等价别名，二者至少提供一个）：
+
+```json
+{ "query": "黛玉葬花", "work_id": 1, "page": 1, "page_size": 10 }
+```
+
+- `query`/`keyword`：去除首尾空白后不能为空，最长 200 字，否则返回 400 `INVALID_ARGUMENT`。
+- `work_id`：可选；省略时跨全部作品检索，指定不存在的作品返回 404 `WORK_NOT_FOUND`。
+- `page` 从 1 开始；`page_size` 默认 10、范围 1–50。非法分页参数返回 400。
+
+响应（200）：
+
+```json
+{
+  "query": "黛玉葬花",
+  "work_id": 1,
+  "source": "es",
+  "degraded": false,
+  "page": 1,
+  "page_size": 10,
+  "total": 2,
+  "items": [
+    {
+      "work_id": 1,
+      "chapter_id": 13,
+      "chapter_no": 3,
+      "chapter_title": "第三回 葬花",
+      "snippet": "<em>黛玉</em>葬花，宝玉旁观。",
+      "score": 8
+    }
+  ]
+}
+```
+
+- `source="es"`：命中 Elasticsearch，按相关度降序返回当前页；`total` 为命中总数，
+  `snippet` 为 ES 高亮片段，高亮标记固定为 `<em>…</em>`。无结果返回 200、`items=[]`、`total=0`。
+- 未配置 ES（`ES_HOST` 未设置）时 `source="db"`、`degraded=false`，走数据库 `LIKE` 正常路径。
+- 已配置 ES 但超时、连接失败或返回错误时自动回退数据库 `LIKE`：`source="db"`、
+  `degraded=true`，仍返回 200 可用结果；降级路径按关键字出现次数降序（同分按作品、章号升序），
+  `snippet` 生成同样的 `<em>` 高亮并对原文做 HTML 转义，`%`、`_` 按字面量匹配。
+- `chapter_id`、`chapter_title`、`work_id` 用于前端跳转章节；RAG 问答继续使用原 `Evidence` 字段，不受新增字段影响。
+
+### 索引与同步
+
+- 索引默认名 `novel_chapters`（`ES_INDEX` 可覆盖）；`smartcn` 中文分析器作用于 `title` 与 `content`，
+  文档字段为 `work_id/chapter_id/chapter_no/title/content`。
+- 采集写入 `SqlChapterStore.save_chapter` 时：新增章节（added）与 `--force` 覆盖更新（updated）
+  在数据库 flush 后同步 upsert 到 ES，`_id=chapter_id` 且 `refresh=wait_for`；未变化的 skipped 章节不重复写。
+  索引不可用时只记录告警，不回滚已落库章节；恢复后可用重建脚本对齐历史数据。
+- 重建：`python scripts/reindex_search.py [--work-id N]`；首次写入会自动创建带 `smartcn` 映射的索引。
+- 本地 ES：`docker compose -f docker-compose.es.yml up -d --build`，默认 `http://localhost:9200`，安全认证关闭仅用于开发。

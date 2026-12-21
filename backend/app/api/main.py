@@ -18,11 +18,17 @@ from app.ai.client import LLMClient
 from app.ai.rag import RagService
 from app.ai.service import AiService
 from app.api.readonly import router as readonly_router
-from app.api.retrieval import DbKeywordRetriever, ElasticsearchRetriever, SearchService
+from app.api.retrieval import (
+    DbKeywordRetriever,
+    DbLikeRetriever,
+    ElasticsearchRetriever,
+    SearchService,
+)
 from app.api.routes_ai import router as ai_router
 from app.api.routes_chapters import router as chapters_router
 from app.api.routes_graph import router as graph_router
 from app.api.routes_qa import router as qa_router
+from app.api.routes_search import router as search_router
 from app.api.routes_works import router as works_router
 from app.api.settings import AppSettings
 from app.db import init_db, make_engine, make_session_factory
@@ -57,6 +63,7 @@ def create_app(
     session_factory: sessionmaker | None = None,
     llm_client: LLMClient | None = None,
     search_service: SearchService | None = None,
+    search_api_service: SearchService | None = None,
     task_queue: CrawlTaskQueue | None = None,
     graph_cache: GraphCache | None = None,
 ) -> FastAPI:
@@ -101,6 +108,19 @@ def create_app(
     app.state.llm_client = llm
     app.state.ai_service = AiService(llm)
     app.state.search_service = search_service
+    if search_api_service is None:
+        if settings.es_url:
+            search_api_service = SearchService(
+                ElasticsearchRetriever(
+                    settings.es_url,
+                    settings.es_index,
+                    fallback=DbLikeRetriever(),
+                ),
+                source="es",
+            )
+        else:
+            search_api_service = SearchService(DbLikeRetriever(), source="db")
+    app.state.search_api_service = search_api_service
     app.state.rag_service = RagService(llm, search_service)
 
     app.add_middleware(
@@ -115,6 +135,7 @@ def create_app(
     app.include_router(works_router)
     app.include_router(chapters_router)
     app.include_router(graph_router)
+    app.include_router(search_router)
     app.include_router(readonly_router)
     app.include_router(ai_router)
     app.include_router(qa_router)

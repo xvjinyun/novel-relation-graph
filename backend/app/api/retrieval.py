@@ -1,8 +1,8 @@
-"""检索环节（RAG 的证据来源）。
+"""全文检索与 RAG 证据检索（#14 / #19）。
 
-#14（Elasticsearch 全文检索）尚未落地时，使用数据库关键词检索作为**降级实现**：
-它对小体量语料效果可用、零外部依赖、CI 可离线跑。ES 就绪后只需替换 `SearchService`
-的默认检索器，`app/ai/rag.py` 与前端均无需改动。
+- ``ElasticsearchRetriever`` 提供相关度排序、分页与高亮；索引由 ``search_index.py`` 维护。
+- ``DbLikeRetriever`` 是 ``POST /api/search`` 的数据库 LIKE 降级/无 ES 正常路径。
+- ``DbKeywordRetriever`` 保留给 RAG 问答在无 ES 时做本地关键词证据召回。
 
 降级语义：
 - `source="db"`：未配置 ES，走数据库检索（正常路径，不算降级）；
@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from html import escape
 from typing import Protocol
 
 import httpx
@@ -32,6 +33,8 @@ class Evidence:
     chapter_title: str | None
     snippet: str
     score: int
+    work_id: int | None = None
+    chapter_id: int | None = None
 
     @property
     def label(self) -> str:
@@ -44,6 +47,7 @@ class SearchResult:
     evidence: list[Evidence]
     source: str
     degraded: bool = False
+    total: int | None = None
 
 
 class Retriever(Protocol):
@@ -76,6 +80,28 @@ def build_snippet(text: str, terms: list[str], radius: int = SNIPPET_RADIUS) -> 
     return ("……" if start > 0 else "") + snippet + ("……" if end < len(text) else "")
 
 
+def build_highlight(text: str, keyword: str, radius: int = SNIPPET_RADIUS) -> str:
+    """Return an HTML-safe snippet with keyword occurrences wrapped in ``<em>``."""
+
+    keyword = keyword.strip()
+    if not text:
+        return ""
+    match = re.search(re.escape(keyword), text, re.IGNORECASE) if keyword else None
+    if match is None:
+        return escape(text[: radius * 2], quote=False)
+    start = max(0, match.start() - radius)
+    end = min(len(text), match.end() + radius)
+    fragment = escape(text[start:end], quote=False)
+    escaped_keyword = escape(keyword, quote=False)
+    highlighted = re.sub(
+        re.escape(escaped_keyword),
+        lambda found: f"<em>{found.group(0)}</em>",
+        fragment,
+        flags=re.IGNORECASE,
+    )
+    return ("……" if start > 0 else "") + highlighted + ("……" if end < len(text) else "")
+
+
 def _chapter_no(value: object) -> int | None:
     """ES 的 chapter_no 可能是字符串、缺失或脏值：只有正整数才可用于跳转。"""
 
@@ -86,13 +112,28 @@ def _chapter_no(value: object) -> int | None:
     return parsed if parsed > 0 else None
 
 
+def _optional_int(value: object) -> int | None:
+    if value is None:
+        return None
+    try:
+        return int(value)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return None
+
+
+def _escape_like(value: str) -> str:
+    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
 class DbKeywordRetriever:
     """数据库关键词检索（#14 的降级实现）。"""
 
     def __init__(self, min_score: int = MIN_SCORE):
         self.min_score = min_score
 
-    def search(self, session: Session, work_id: int, query: str, top_k: int) -> SearchResult:
+    def search(
+        self, session: Session, work_id: int, query: str, top_k: int, *, page: int = 1
+    ) -> SearchResult:
         terms = query_terms(query)
         chapters = list(
             session.scalars(
@@ -119,6 +160,57 @@ class DbKeywordRetriever:
         return SearchResult(evidence=evidence, source="db")
 
 
+class DbLikeRetriever:
+    """SQL ``LIKE`` search used when Elasticsearch is disabled or unavailable.
+
+    It uses the database to filter candidates (not a full scan in Python), then
+    ranks by literal keyword occurrences and emits the same ``<em>`` highlight
+    markup as Elasticsearch so the frontend can render both paths identically.
+    """
+
+    def search(
+        self,
+        session: Session,
+        work_id: int | None,
+        query: str,
+        top_k: int,
+        *,
+        page: int = 1,
+    ) -> SearchResult:
+        keyword = (query or "").strip()
+        if not keyword or not session:
+            return SearchResult(evidence=[], source="db", total=0)
+        pattern = f"%{_escape_like(keyword)}%"
+        statement = select(Chapter).where(
+            (Chapter.content.ilike(pattern, escape="\\"))
+            | (Chapter.title.ilike(pattern, escape="\\"))
+        )
+        if work_id is not None:
+            statement = statement.where(Chapter.work_id == work_id)
+        rows = list(session.scalars(statement))
+        regex = re.compile(re.escape(keyword), re.IGNORECASE)
+        scored = [
+            (len(regex.findall(row.content or "")) + len(regex.findall(row.title or "")), row)
+            for row in rows
+        ]
+        scored = [(score, row) for score, row in scored if score > 0]
+        scored.sort(key=lambda item: (-item[0], item[1].work_id, item[1].chapter_no, item[1].id))
+        total = len(scored)
+        start = (page - 1) * top_k
+        evidence = [
+            Evidence(
+                chapter_no=row.chapter_no,
+                chapter_title=row.title,
+                snippet=build_highlight(row.content or "", keyword),
+                score=score,
+                work_id=row.work_id,
+                chapter_id=row.id,
+            )
+            for score, row in scored[start : start + top_k]
+        ]
+        return SearchResult(evidence=evidence, source="db", total=total)
+
+
 class ElasticsearchRetriever:
     """Elasticsearch 检索（#14 就绪后启用；失败自动回退数据库）。"""
 
@@ -135,25 +227,49 @@ class ElasticsearchRetriever:
         self._http = http_client
         self._fallback = fallback or DbKeywordRetriever()
 
-    def search(self, session: Session, work_id: int, query: str, top_k: int) -> SearchResult:
+    def search(
+        self,
+        session: Session,
+        work_id: int | None,
+        query: str,
+        top_k: int,
+        *,
+        page: int = 1,
+    ) -> SearchResult:
+        bool_query: dict = {
+            "must": [{"multi_match": {"query": query, "fields": ["content^2", "title"]}}]
+        }
+        if work_id is not None:
+            bool_query["filter"] = [{"term": {"work_id": work_id}}]
         payload = {
+            "from": (page - 1) * top_k,
             "size": top_k,
-            "query": {
-                "bool": {
-                    "filter": [{"term": {"work_id": work_id}}],
-                    "must": [{"match": {"content": query}}],
-                }
+            "track_total_hits": True,
+            "query": {"bool": bool_query},
+            "highlight": {
+                "pre_tags": ["<em>"],
+                "post_tags": ["</em>"],
+                "fields": {"content": {"fragment_size": 120, "number_of_fragments": 1}},
             },
-            "highlight": {"fields": {"content": {"fragment_size": 120, "number_of_fragments": 1}}},
         }
         client = self._http or httpx.Client(timeout=3.0)
         try:
             response = client.post(f"{self.es_url}/{self.index}/_search", json=payload)
             response.raise_for_status()
-            hits = response.json().get("hits", {}).get("hits", [])
+            hits_block = response.json().get("hits", {})
+            hits = hits_block.get("hits", [])
+            raw_total = hits_block.get("total", len(hits))
+            total = int(
+                raw_total.get("value", len(hits)) if isinstance(raw_total, dict) else raw_total
+            )
         except (httpx.HTTPError, ValueError):
-            result = self._fallback.search(session, work_id, query, top_k)
-            return SearchResult(evidence=result.evidence, source="db", degraded=True)
+            result = self._fallback.search(session, work_id, query, top_k, page=page)
+            return SearchResult(
+                evidence=result.evidence,
+                source="db",
+                degraded=True,
+                total=result.total if result.total is not None else len(result.evidence),
+            )
 
         evidence: list[Evidence] = []
         for hit in hits:
@@ -173,11 +289,13 @@ class ElasticsearchRetriever:
                     chapter_title=source.get("title"),
                     snippet=highlight,
                     score=int(round(hit.get("_score") or 0)),
+                    work_id=_optional_int(source.get("work_id")),
+                    chapter_id=_optional_int(source.get("chapter_id")),
                 )
             )
         if not evidence:
-            return SearchResult(evidence=[], source="es")
-        return SearchResult(evidence=evidence, source="es")
+            return SearchResult(evidence=[], source="es", total=total)
+        return SearchResult(evidence=evidence, source="es", total=total)
 
 
 class SearchService:
@@ -189,3 +307,14 @@ class SearchService:
 
     def search(self, session: Session, work_id: int, query: str, top_k: int = 4) -> SearchResult:
         return self.retriever.search(session, work_id, query, top_k)
+
+    def search_page(
+        self,
+        session: Session,
+        work_id: int | None,
+        query: str,
+        page_size: int,
+        *,
+        page: int = 1,
+    ) -> SearchResult:
+        return self.retriever.search(session, work_id, query, page_size, page=page)
