@@ -5,6 +5,7 @@ from collections.abc import Iterable, Mapping
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session, aliased
 
+from app.graph_cache import invalidate_graph_caches
 from app.models.entities import Chapter, Character, CharacterAlias, Relation, Sentiment
 from app.nlp.alias import AliasEntry
 from app.nlp.cooccurrence import RelationEdge
@@ -27,6 +28,7 @@ def save_character_counts(session: Session, work_id: int, totals: Mapping[str, i
         else:
             row.mention_count = count
     session.flush()
+    invalidate_graph_caches(work_id)
     return len(totals)
 
 
@@ -55,6 +57,7 @@ def save_aliases(session: Session, work_id: int, entries: Iterable[AliasEntry]) 
         if row is not None:
             row.alias_list = sorted(set(aliases))
     session.flush()
+    invalidate_graph_caches(work_id)
     return len(entry_list)
 
 
@@ -80,6 +83,7 @@ def replace_relations(session: Session, work_id: int, edges: Iterable[RelationEd
     session.execute(delete(Relation).where(Relation.work_id == work_id))
     if not edge_list:
         session.flush()
+        invalidate_graph_caches(work_id)
         return 0
     names = {edge.char_a for edge in edge_list} | {edge.char_b for edge in edge_list}
     characters = _ensure_characters(session, work_id, names)
@@ -94,6 +98,7 @@ def replace_relations(session: Session, work_id: int, edges: Iterable[RelationEd
             )
         )
     session.flush()
+    invalidate_graph_caches(work_id)
     return len(edge_list)
 
 

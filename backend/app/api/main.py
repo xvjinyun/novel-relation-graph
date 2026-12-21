@@ -21,10 +21,13 @@ from app.api.readonly import router as readonly_router
 from app.api.retrieval import DbKeywordRetriever, ElasticsearchRetriever, SearchService
 from app.api.routes_ai import router as ai_router
 from app.api.routes_chapters import router as chapters_router
+from app.api.routes_graph import router as graph_router
 from app.api.routes_qa import router as qa_router
 from app.api.routes_works import router as works_router
 from app.api.settings import AppSettings
 from app.db import init_db, make_engine, make_session_factory
+from app.graph_cache import GraphCache
+from app.graph_service import GraphService
 from app.task_queue import CrawlTaskQueue
 
 
@@ -55,6 +58,7 @@ def create_app(
     llm_client: LLMClient | None = None,
     search_service: SearchService | None = None,
     task_queue: CrawlTaskQueue | None = None,
+    graph_cache: GraphCache | None = None,
 ) -> FastAPI:
     """构建应用实例。传入 engine / session_factory 便于测试注入内存库。"""
 
@@ -77,14 +81,16 @@ def create_app(
         title="小说人物关系图谱生成器 · API",
         version="0.2.0",
         description=(
-            "作品与章节接口已由 #12 正式实现；图谱、人物、情感只读接口仍为契约桩，"
-            "待 #13 / #14 落地后按同一契约替换。"
+            "作品、章节、图谱与人物接口已正式实现；情感曲线只读接口仍为契约桩，"
+            "待正式替换后前端无需改动。"
         ),
         lifespan=lifespan,
     )
     app.state.settings = settings
     app.state.session_factory = session_factory
     app.state.task_queue = task_queue or CrawlTaskQueue()
+    app.state.graph_cache = graph_cache or GraphCache()
+    app.state.graph_service = GraphService(app.state.graph_cache)
     if search_service is None:
         if settings.es_url:
             search_service = SearchService(
@@ -108,6 +114,7 @@ def create_app(
     app.add_exception_handler(RequestValidationError, _validation_error_handler)
     app.include_router(works_router)
     app.include_router(chapters_router)
+    app.include_router(graph_router)
     app.include_router(readonly_router)
     app.include_router(ai_router)
     app.include_router(qa_router)

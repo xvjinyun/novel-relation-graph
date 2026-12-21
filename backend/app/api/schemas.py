@@ -105,6 +105,13 @@ class GraphResponse(BaseModel):
     truncated: bool = False
 
 
+class CharacterSummary(BaseModel):
+    id: int
+    name: str
+    alias_list: list[str] = Field(default_factory=list)
+    mention_count: int = 0
+
+
 class RelationItem(BaseModel):
     character_id: int
     name: str

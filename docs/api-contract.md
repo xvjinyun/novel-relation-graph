@@ -1,14 +1,14 @@
 # 前后端接口契约（展示层与 AI 层）
 
-> 版本：v1.1（2026-12，#12 增补作品创建、详情与章节列表契约）
+> 版本：v1.2（2026-12，#13 图谱/人物接口正式化并补充按作品缓存语义）
 > 维护人：张顺凯（展示与 AI 层，Issue #16—#20）
 > 相关方：#13（杨凯杰，图谱数据查询与缓存接口）、#14（杨凯杰，Elasticsearch 全文检索）
 
 本文件是 `frontend/` 与 `backend/` 之间的**唯一约定**。字段名一经约定不得随意更名；
 如需变更，必须同时修改本文件、前端 `src/api/` 与后端实现的响应模型，并在 PR 描述中注明。
 
-作品与章节接口已由 `backend/app/api/routes_works.py` 正式实现；图谱、人物详情与情感曲线
-暂由 `backend/app/api/readonly.py` 提供最小只读实现，待 #13 落地后按同一契约替换，前端无需改动。
+作品、章节、图谱与人物接口已分别由 `routes_works.py`、`routes_chapters.py`、`routes_graph.py`
+正式实现；仅情感曲线暂由 `backend/app/api/readonly.py` 提供最小只读实现，后续替换时前端无需改动。
 
 ## 0. 通用约定
 
@@ -133,8 +133,34 @@
 
 - `limit` 默认取服务端 `GRAPH_NODE_LIMIT`（200）；节点按 `mention_count` 降序截断，
   截断时 `truncated=true`，且 `edges` 只包含两端仍在 `nodes` 内的边。
+- `nodes` 先按 `mention_count` 降序、同频按 `id` 升序；`edges` 按 `weight` 降序、同权按 `id` 升序。
+- 首次请求读取该作品的全部人物与关系，组成与查询参数无关的完整快照，按 `work_id` 写入
+  `app.state.graph_cache`；同一作品的后续请求（即使 `limit`/`min_weight` 不同）直接命中快照再切片，
+  不再查询人物/关系表。缓存为线程安全的内存 LRU + TTL：默认 300 秒、最多 128 个作品。
+- 缓存命中/未命中/失效次数可从 `app.state.graph_cache.stats` 观察。查询不存在的作品直接返回 404，
+  不会写入缓存。
+- 分析结果通过 `repository.save_character_counts`、`save_aliases` 或 `replace_relations`
+  写回并 flush 成功后，会使该 `work_id` 的缓存立即失效；下一次请求重建并返回新数据。清空关系
+  （`replace_relations(..., [])`）同样失效。仅修改情感值不影响图谱缓存。
+- 当前缓存是单进程内存实现；多 worker 部署若共享同一数据库，需要替换为共享缓存或失效广播，
+  这不改变本接口字段与语义。
 - **前端不做 `min_weight` 二次请求**：权重滑块在本地过滤可见性（`filterEdgesByWeight`），
   因此 `min_weight` 参数保留但前端默认不传，避免拖动滑块造成重复请求与页面闪烁。
+
+### 2.1 人物列表
+
+`GET /api/works/{work_id}/characters`
+
+返回该作品全部人物，按 `mention_count` 降序、同频按 `id` 升序；字段与图谱节点一致：
+
+```json
+[
+  { "id": 1, "name": "贾宝玉", "alias_list": ["宝玉"], "mention_count": 42 },
+  { "id": 2, "name": "林黛玉", "alias_list": ["黛玉", "林妹妹"], "mention_count": 38 }
+]
+```
+
+作品不存在返回 404 `WORK_NOT_FOUND`。该列表为轻量查询，不占用图谱缓存。
 
 ## 3. 人物详情（#17）
 
@@ -157,6 +183,8 @@
 
 - `relations` 必须按 `weight` 降序（同权重按 `character_id` 升序）。
 - `appearance` 只返回出现次数 > 0 的章节；`total_chapters` 用于校验横轴长度。
+- 正式实现位于 `routes_graph.py`：作品不存在返回 404 `WORK_NOT_FOUND`；人物不存在或不属于该作品
+  返回 404 `CHARACTER_NOT_FOUND`。别名出现次数沿用最长名称优先匹配，避免同一处重复计数。
 
 ## 4. 章节正文（#17 / #20 跳转目标）
 
