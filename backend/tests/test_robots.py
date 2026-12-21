@@ -3,10 +3,10 @@ from __future__ import annotations
 import logging
 
 import pytest
+from fakes import FakeTransport
 
 from app.crawler.robots import RobotsChecker
 from app.crawler.transport import FetchError
-from fakes import FakeTransport
 
 ROBOTS = "User-agent: *\nDisallow: /book/\n"
 
