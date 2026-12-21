@@ -14,6 +14,7 @@ from app.crawler.settings import CrawlerSettings
 from app.crawler.store import CrawlRecordStore, CrawlRunStore, SqlChapterStore
 from app.crawler.transport import HttpTransport, RequestsTransport
 from app.db import init_db, make_engine, make_session_factory
+from app.search_index import ChapterIndexer, ElasticsearchIndexer
 
 DEFAULT_DB_URL = "sqlite:///data/novel_graph.db"
 
@@ -59,6 +60,7 @@ def run(
     *,
     transport: HttpTransport | None = None,
     logger: logging.Logger | None = None,
+    indexer: ChapterIndexer | None = None,
 ) -> tuple[int, CrawlStats | None]:
     log = logger or logging.getLogger("app.crawler.cli")
     settings = CrawlerSettings.from_env()
@@ -71,6 +73,10 @@ def run(
 
     db_url = args.db or os.environ.get("DATABASE_URL") or DEFAULT_DB_URL
     _ensure_sqlite_dir(db_url)
+    owned_indexer = None
+    if indexer is None:
+        owned_indexer = ElasticsearchIndexer.from_env()
+        indexer = owned_indexer
     engine = make_engine(db_url)
     init_db(engine)
     session_factory = make_session_factory(engine)
@@ -83,7 +89,7 @@ def run(
             collector = Collector(
                 fetcher,
                 create_adapter(site),
-                SqlChapterStore(session),
+                SqlChapterStore(session, indexer=indexer, logger=log),
                 records=CrawlRecordStore(session),
                 runs=CrawlRunStore(session),
                 force=args.force,
@@ -98,6 +104,8 @@ def run(
         return EXIT_UNREACHABLE, None
     finally:
         fetcher.close()
+        if owned_indexer is not None:
+            owned_indexer.close()
         engine.dispose()
 
     print(json.dumps(stats.as_dict(), ensure_ascii=False))
